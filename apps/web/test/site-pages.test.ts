@@ -1,13 +1,20 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
 
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
 import {
   lastCommitDate,
   renderSitemap,
   sitemapPages,
   sitemapXml,
 } from "../sitemap";
-import { integrationNotes } from "../src/components/rates-api-content";
+import { Page } from "../src/components/composition";
+import {
+  integrationNotes,
+  productTerm,
+} from "../src/components/rates-api-content";
 import {
   homepageMarkdown,
   notFoundMarkdown,
@@ -178,6 +185,13 @@ describe("homepageMarkdown", () => {
     expect(homepageMarkdown(null)).toContain("New Zealand lenders");
   });
 
+  test("describes the main product and links to the CLI guide", () => {
+    expect(markdown).toContain(productTerm);
+    expect(markdown).toContain(
+      "[Rates API CLI](https://www.ratesapi.nz/docs/api-reference/cli)"
+    );
+  });
+
   test("tells agents when to use the API and how to call it", () => {
     expect(markdown).toContain(
       "`GET https://www.ratesapi.nz/api/v1/mortgage-rates?termInMonths=12`"
@@ -209,6 +223,60 @@ describe("homepageMarkdown", () => {
       expect(match.groups?.href).toStartWith("https://");
     }
   });
+});
+
+test("server-renders meaningful homepage content and developer links", () => {
+  const html = renderToStaticMarkup(createElement(Page, { keyFacts: facts }));
+  const readableHtml = new HTMLRewriter()
+    .on("script, style, noscript", {
+      element(element) {
+        element.remove();
+      },
+    })
+    .transform(html);
+  const mainText: string[] = [];
+  const headings: number[] = [];
+  const renderedLinks = new Set<string | null>();
+  let productHeading = "";
+  new HTMLRewriter()
+    .on("main", {
+      text(chunk) {
+        mainText.push(chunk.text);
+      },
+    })
+    .on("main h1, main h2, main h3, main h4, main h5, main h6", {
+      element(heading) {
+        headings.push(Number(heading.tagName.slice(1)));
+      },
+    })
+    .on("main h2#endpoints-title", {
+      text(chunk) {
+        productHeading += chunk.text;
+      },
+    })
+    .on("a[href]", {
+      element(link) {
+        renderedLinks.add(link.getAttribute("href"));
+      },
+    })
+    .transform(readableHtml);
+
+  expect(mainText.join("").trim().length).toBeGreaterThan(500);
+  expect(headings.filter((heading) => heading === 1)).toEqual([1]);
+  expect(
+    headings.every(
+      (heading, index) => heading <= (headings[index - 1] ?? 0) + 1
+    )
+  ).toBe(true);
+  expect(productHeading).toBe(`${productTerm} API`);
+  for (const href of [
+    "https://www.ratesapi.nz/docs/api-reference/cli",
+    "https://www.ratesapi.nz/docs/api-reference/ai-integration",
+    "https://www.ratesapi.nz/docs",
+    "https://github.com/simonbetton/ratesapi.nz",
+  ]) {
+    expect(renderedLinks.has(href)).toBe(true);
+  }
 });
 
 describe("notFoundMarkdown", () => {

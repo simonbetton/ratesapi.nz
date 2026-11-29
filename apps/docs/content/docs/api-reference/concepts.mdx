@@ -93,7 +93,7 @@ If the API has no snapshot for the request, it returns HTTP 404, and `error` is 
 
 The API adds an `x-request-id` header to the responses of its endpoints. If a client sends `x-request-id`, the API returns the same value. If the client does not send it, the API makes a new value.
 
-A response to a path that does not exist does not have this header. A 400 response for a parameter of the incorrect type also does not have it.
+Requests rejected before they reach the handler can omit this header. Examples include an unknown path, a 400 response for an invalid parameter type, and a 429 response when the REST quota is reached.
 
 ## CORS
 

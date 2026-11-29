@@ -7,13 +7,17 @@ describe("docs MDX content", () => {
   test("keeps the root documentation page as a concise overview", async () => {
     const body = await readDocsFile("index.mdx");
 
-    expect(body).toContain('title: "Overview"');
+    expect(body).toContain('title: "Rates API Documentation"');
     expect(body).toContain("free JSON API");
     expect(body).toContain("## Key Facts");
     // The docs link back to the landing page.
     expect(body).toContain("[Rates API](https://www.ratesapi.nz/)");
     expect(body).toContain("## Made for AI Agents");
     expect(body).toContain("| Mortgage Rates |");
+    expect(body).toContain("[Rates API CLI](/api-reference/cli)");
+    expect(body).toContain(
+      "[Rates API MCP Server](/api-reference/ai-integration)"
+    );
   });
 
   test("keeps operational instructions in line with the repository", async () => {
@@ -50,7 +54,9 @@ describe("docs MDX content", () => {
         "index",
         "quickstart",
         "ai-integration",
+        "cli",
         "concepts",
+        "versioning",
         "[OpenAPI Reference](/openapi)",
       ],
     });
@@ -67,7 +73,7 @@ describe("docs MDX content", () => {
     expect(quickstart).toContain(
       "curl https://www.ratesapi.nz/api/v1/mortgage-rates"
     );
-    expect(aiIntegration).toContain('title: "AI Integration"');
+    expect(aiIntegration).toContain('title: "Rates API MCP Server"');
     expect(aiIntegration).toContain("POST /api/v1/mcp");
     expect(aiIntegration).toContain("[`/openapi.json`](/openapi.json)");
     expect(aiIntegration).toContain("`Accept: text/markdown`");
@@ -76,6 +82,24 @@ describe("docs MDX content", () => {
     expect(concepts).toContain(
       "Use either `date` or the `startDate` and `endDate` pair"
     );
+  });
+
+  test("gives CLI users a source command and documents the REST policy", async () => {
+    const [cli, reference, versioning] = await Promise.all([
+      readDocsFile("api-reference/cli.mdx"),
+      readDocsFile("api-reference/index.mdx"),
+      readDocsFile("api-reference/versioning.mdx"),
+    ]);
+
+    expect(cli).toContain('title: "Rates API CLI"');
+    expect(cli).toContain("node packages/cli/bin/ratesapi.js mortgage-rates");
+    expect(cli).toContain("npm exec --package=ratesapi-nz -- ratesapi");
+    expect(reference).toContain('title: "Rates API Reference"');
+    expect(reference).toContain('"rest";q=600;w=60');
+    expect(reference).toContain("](/api-reference/versioning)");
+    expect(versioning).toContain("`/api/v1/`");
+    expect(versioning).toContain("https://www.rfc-editor.org/rfc/rfc9745.html");
+    expect(versioning).toContain("https://www.rfc-editor.org/rfc/rfc8594.html");
   });
 
   test("redirects old endpoint pages to the OpenAPI reference", async () => {

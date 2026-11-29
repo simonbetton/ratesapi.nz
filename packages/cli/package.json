@@ -1,0 +1,35 @@
+{
+  "name": "ratesapi-nz",
+  "version": "1.0.0",
+  "description": "Official CLI for New Zealand mortgage, loan, and credit card rates from Rates API",
+  "keywords": [
+    "cli",
+    "interest-rates",
+    "mortgage-rates",
+    "new-zealand",
+    "ratesapi"
+  ],
+  "homepage": "https://www.ratesapi.nz/docs/api-reference/cli",
+  "bugs": {
+    "url": "https://github.com/simonbetton/ratesapi.nz/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/simonbetton/ratesapi.nz.git",
+    "directory": "packages/cli"
+  },
+  "bin": {
+    "ratesapi": "bin/ratesapi.js"
+  },
+  "files": [
+    "bin"
+  ],
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

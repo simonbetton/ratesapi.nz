@@ -1,10 +1,10 @@
 ---
-title: "API Reference"
-seoTitle: "NZ Mortgage & Loan Rates API Endpoints"
+title: "Rates API Reference"
+seoTitle: "REST API Documentation and Endpoints"
 description: "The base URL, endpoints, filters, errors, and time-series rules for New Zealand mortgage, personal loan, car loan, and credit card rates."
 ---
 
-Use this section when you know which data you must get. The [OpenAPI reference](/openapi) shows the parameters, the response fields, and the errors of each endpoint. If Rates API is new to you, start with the [Quickstart](/api-reference/quickstart). Then read [AI Integration](/api-reference/ai-integration) and [Core Concepts](/api-reference/concepts).
+Use this section when you know which data you must get. The [OpenAPI reference](/openapi) shows the parameters, the response fields, and the errors of each endpoint. Start with the [Quickstart](/api-reference/quickstart). Use the [Rates API MCP Server](/api-reference/ai-integration) to connect an agent or the [Rates API CLI](/api-reference/cli) to get rates in a script.
 
 ## Base URL
 
@@ -36,10 +36,11 @@ The OpenAPI reference shows all parameters, response fields, and errors of each 
 | Resource | URL | Use |
 | --- | --- | --- |
 | MCP endpoint | `POST /api/v1/mcp` | Find and use tools from an MCP client |
+| Rates API CLI | [`ratesapi`](/api-reference/cli) | Get JSON in shells and scripts |
 | OpenAPI JSON | [`/openapi.json`](/openapi.json) | Make tools and SDKs, and examine the contract |
 | Documentation list for LLMs | [`/llms.txt`](/llms.txt) | Give an assistant a plain-text list of the documentation pages |
 
-For more information about MCP, `llms.txt`, and agent patterns, read [AI Integration](/api-reference/ai-integration).
+For more information about MCP, `llms.txt`, and agent patterns, read the [Rates API MCP Server guide](/api-reference/ai-integration).
 
 ## Endpoint Groups
 
@@ -74,7 +75,7 @@ An endpoint does not use a filter that it does not accept. For example, the cred
 
 All successful responses are JSON. Each rate response has a `lastUpdated` field in UTC, ISO 8601 format. A partial update keeps the previous timestamp when stored data exists, because some institutions were not checked successfully. For timestamp differences and retained records, read [Data Freshness](/api-reference/concepts#data-freshness).
 
-All error responses are JSON, also for a path that does not exist. An error response has this shape:
+REST error responses are JSON, including responses for paths that do not exist. A REST error response has this shape:
 
 ```json
 {
@@ -112,7 +113,26 @@ Some responses do not have this header:
 
 - A response to a path that does not exist
 - A 400 response for a parameter of the incorrect type, for example, `termInMonths=abc`
+- A 429 response when the REST quota is reached
 - The Scalar page at `/openapi`
+
+## Rate Limits
+
+The REST quota is 600 requests per 60 seconds, shared across the `/api/v1/` REST endpoints for each client IP at each Cloudflare location. The counters are approximate. Cache responses where possible and pace requests using the published policy.
+
+The rate limit fields follow [IETF Internet-Draft draft-ietf-httpapi-ratelimit-headers-12](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-ratelimit-headers-12). `Retry-After` uses the delay in seconds defined in [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html#name-retry-after).
+
+| Header | Example | Meaning |
+| --- | --- | --- |
+| `RateLimit-Policy` | `"rest";q=600;w=60` | The REST quota and its window in seconds. |
+| `RateLimit` | `"rest";a=0` | The quota is exhausted. This field is sent with HTTP 429. |
+| `Retry-After` | `60` | Wait this many seconds from receipt of the HTTP 429 response before retrying. |
+
+A rate-limited request returns HTTP 429 with `error: "rate_limited"`. Requests to the MCP server and CORS preflight requests are outside the REST quota.
+
+## Versioning and Deprecation
+
+The current REST major version is `/api/v1/`. See the [versioning and deprecation policy](/api-reference/versioning) for the compatibility rules and how to detect a retirement.
 
 ## Time-Series Rules
 

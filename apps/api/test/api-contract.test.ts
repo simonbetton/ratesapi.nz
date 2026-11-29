@@ -7,14 +7,17 @@ import { toSavableJson } from "../src/lib/data-loader";
 import type { DataType, SupportedModels } from "../src/lib/data-loader";
 import type { Environment } from "../src/lib/environment";
 import { scalarBundle } from "../src/lib/openapi-page";
+import { versionPolicyLink } from "../src/lib/rest-policy";
 import { parseSchema } from "../src/lib/schema";
 import {
+  HealthErrorResponse,
   HealthResponse,
   InstitutionNotFoundError,
   InvalidRequestError,
   InvalidTimeSeriesRequestError,
   IssuerNotFoundError,
   IssuerTimeSeriesNotFoundError,
+  RateLimitError,
   ServerError,
   TimeSeriesNotFoundError,
 } from "../src/models/api";
@@ -490,8 +493,49 @@ describe("v1 API contract", () => {
       expect(String(operationId)).toMatch(/^[A-Za-z][\w-]{0,63}$/u);
     }
     expect(
-      operations.flatMap((operation) => findFunctionCallingProblems(operation))
+      operations.flatMap((operation) =>
+        findFunctionCallingProblems(
+          operation,
+          readRecord(readRecord(spec, "components"), "schemas")
+        )
+      )
     ).toEqual([]);
+  });
+
+  test("references typed REST errors and policy headers for every REST operation", async () => {
+    const spec = requireRecord(await jsonBody(await request("/openapi.json")));
+    const paths = requireRecord(spec.paths);
+    const headers = readRecord(readRecord(spec, "components"), "headers");
+
+    for (const [path, pathItem] of Object.entries(paths)) {
+      const operation = readRecord(pathItem, "get");
+      if (path === "/api/v1/mcp") {
+        expect(
+          readRecord(readRecord(pathItem, "post"), "responses")
+        ).not.toHaveProperty("429");
+        continue;
+      }
+      const responses = requireRecord(operation?.responses);
+      expect(responses).toHaveProperty("429");
+      for (const [status, response] of Object.entries(responses)) {
+        const responseHeaders = readRecord(response, "headers");
+        for (const name of ["Link", "RateLimit-Policy"]) {
+          expect(responseHeaders?.[name]).toEqual({
+            $ref: `#/components/headers/${name}`,
+          });
+          expect(headers?.[name]).toBeDefined();
+        }
+        if (Number(status) >= 400) {
+          expect(readJsonSchema(response)?.$ref).toMatch(
+            /^#\/components\/schemas\/.+Error(?:Response)?$/u
+          );
+        }
+      }
+      expect(readRecord(responses["429"], "headers")).toMatchObject({
+        RateLimit: { $ref: "#/components/headers/RateLimit" },
+        "Retry-After": { $ref: "#/components/headers/Retry-After" },
+      });
+    }
   });
 
   test("handles CORS preflight for API routes", async () => {
@@ -1772,9 +1816,15 @@ describe("health data freshness", () => {
 
     expect(response.status).toBe(500);
     const body = requireRecord(await jsonBody(response));
-    expect(Object.keys(body)).toEqual(["status", "message", "timestamp"]);
-    expect(body.status).toBe("error");
-    expect(body.message).toBe("Unable to read data freshness");
+    expect(parseSchema(HealthErrorResponse, body)).toMatchObject({
+      status: "error",
+      code: 500,
+      error: "server_error",
+      message: "Unable to read data freshness",
+      hint: expect.any(String),
+      documentationUrl: expect.any(String),
+      timestamp: expect.any(String),
+    });
   });
 });
 
@@ -1792,6 +1842,153 @@ function expectSecurityHeaders(response: Response) {
 
 describe("response headers", () => {
   const cacheControl = "public, max-age=300";
+
+  test("advertises the quota on REST successes and errors without per-client cache data", async () => {
+    const headers = {
+      "cf-connecting-ip": "192.0.2.1",
+      origin: "https://example.com",
+    };
+    const keys: string[] = [];
+    const app = createApp(() => ({
+      ...createEnv(),
+      REST_RATE_LIMITER: {
+        limit({ key }) {
+          keys.push(key);
+          return Promise.resolve({ success: true });
+        },
+      },
+    }));
+
+    const cases = [
+      ["/api/v1/mortgage-rates", 200],
+      ["/api/v1/mortgage-rates?termInMonths=invalid", 400],
+      ["/api/v1/health", 200],
+    ] as const;
+    await Promise.all(
+      cases.map(async ([path, status]) => {
+        const response = await app.handle(
+          new Request(`http://localhost${path}`, { headers })
+        );
+        expect(response.status).toBe(status);
+        expect(response.headers.get("ratelimit-policy")).toBe(
+          '"rest";q=600;w=60'
+        );
+        expect(response.headers.get("ratelimit")).toBeNull();
+        expect(response.headers.get("retry-after")).toBeNull();
+        expect(response.headers.get("link")).toBe(versionPolicyLink);
+        expect(response.headers.get("deprecation")).toBeNull();
+        expect(response.headers.get("sunset")).toBeNull();
+        expect(response.headers.get("access-control-expose-headers")).toBe("*");
+      })
+    );
+    expect(keys).toEqual(cases.map(() => "192.0.2.1"));
+  });
+
+  test("rejects a throttled REST request before validation and database access", async () => {
+    const spy = createSpyEnv();
+    const response = await requestWithEnv(
+      () => ({
+        ...spy.getEnv(),
+        REST_RATE_LIMITER: { limit: () => Promise.resolve({ success: false }) },
+      }),
+      "/api/v1/mortgage-rates?termInMonths=invalid",
+      "http://localhost",
+      {
+        headers: {
+          "cf-connecting-ip": "192.0.2.1",
+          origin: "https://example.com",
+        },
+      }
+    );
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("ratelimit-policy")).toBe('"rest";q=600;w=60');
+    expect(response.headers.get("ratelimit")).toBe('"rest";a=0');
+    expect(response.headers.get("retry-after")).toBe("60");
+    expect(response.headers.get("link")).toBe(versionPolicyLink);
+    expect(response.headers.get("access-control-allow-origin")).toBe("*");
+    expect(response.headers.get("access-control-expose-headers")).toBe("*");
+    expect(response.headers.get("x-robots-tag")).toBe("noindex");
+    expectSecurityHeaders(response);
+    expect(parseSchema(RateLimitError, await response.json())).toMatchObject({
+      code: 429,
+      error: "rate_limited",
+      documentationUrl:
+        "https://www.ratesapi.nz/docs/api-reference#rate-limits",
+    });
+    expect(spy.getCallCount()).toBe(0);
+  });
+
+  test("keeps MCP, preflight, OpenAPI, and internal requests outside the quota", async () => {
+    let calls = 0;
+    const app = createApp(() => ({
+      ...createEnv(),
+      REST_RATE_LIMITER: {
+        limit() {
+          calls += 1;
+          return Promise.resolve({ success: false });
+        },
+      },
+    }));
+    const cases = [
+      ["/api/v1/mcp/", "GET", 405],
+      ["/api/v1/mortgage-rates", "OPTIONS", 204],
+      ["/openapi.json", "GET", 200],
+      ["/api/v1/health", "GET", 200],
+    ] as const;
+    await Promise.all(
+      cases.map(async ([path, method, status]) => {
+        const headers = new Headers(
+          path === "/api/v1/health" ? {} : { "cf-connecting-ip": "192.0.2.1" }
+        );
+        const response = await app.handle(
+          new Request(`http://localhost${path}`, { method, headers })
+        );
+        expect(response.status).toBe(status);
+        if (headers.has("cf-connecting-ip")) {
+          expect(response.headers.get("ratelimit-policy")).toBeNull();
+        }
+      })
+    );
+    expect(calls).toBe(0);
+  });
+
+  test("keeps REST available when the limiter binding fails", async () => {
+    const response = await requestWithEnv(
+      () => ({
+        ...createEnv(),
+        REST_RATE_LIMITER: {
+          limit: () => Promise.reject(new Error("Limiter unavailable")),
+        },
+      }),
+      "/api/v1/health",
+      "http://localhost",
+      { headers: { "cf-connecting-ip": "192.0.2.1" } }
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("retry-after")).toBeNull();
+  });
+
+  test("configures Cloudflare to enforce the advertised quota in both environments", async () => {
+    const wrangler = Bun.TOML.parse(
+      await Bun.file(new URL("../wrangler.toml", import.meta.url)).text()
+    );
+    const [production] = readArray(wrangler, "ratelimits");
+    const [development] = readArray(
+      readRecord(readRecord(wrangler, "env"), "development"),
+      "ratelimits"
+    );
+    for (const binding of [production, development]) {
+      expect(binding).toMatchObject({
+        name: "REST_RATE_LIMITER",
+        simple: { limit: 600, period: 60 },
+      });
+    }
+    expect(readRecord(production, "self")?.namespace_id).not.toBe(
+      readRecord(development, "self")?.namespace_id
+    );
+  });
 
   for (const path of [
     "/api/v1/mortgage-rates",
@@ -2175,14 +2372,23 @@ describe("OpenAPI page", () => {
   });
 
   test("gives readers without JavaScript a heading, the endpoints, and links", async () => {
-    const html = await openApiHtml();
-    const noscript = html.match(/<noscript>(?<content>[\s\S]*)<\/noscript>/u)
-      ?.groups?.content;
+    const $ = load(await openApiHtml());
+    $("noscript, script, style").remove();
+    const main = $("body > main");
 
-    expect(noscript).toBeDefined();
-    expect(noscript).toContain(
-      "<h1>NZ Interest Rates API Reference (OpenAPI)</h1>"
+    expect(main.text().replaceAll(/\s+/gu, " ").trim().length).toBeGreaterThan(
+      500
     );
+    expect(
+      main
+        .find("h1, h2")
+        .map((_, heading) => $(heading).text())
+        .get()
+    ).toEqual([
+      "NZ Interest Rates API Reference (OpenAPI)",
+      "Endpoints",
+      "More documentation",
+    ]);
     for (const endpoint of [
       "GET /api/v1/mortgage-rates",
       "GET /api/v1/personal-loan-rates",
@@ -2192,14 +2398,19 @@ describe("OpenAPI page", () => {
       "GET /api/v1/health",
       "POST /api/v1/mcp",
     ]) {
-      expect(noscript).toContain(`<code>${endpoint}</code>`);
+      expect(
+        main
+          .find("code")
+          .map((_, code) => $(code).text())
+          .get()
+      ).toContain(endpoint);
     }
     for (const href of [
       "https://www.ratesapi.nz/docs/api-reference/quickstart",
       "https://www.ratesapi.nz/docs/api-reference",
       "/openapi.json",
     ]) {
-      expect(noscript).toContain(`<a href="${href}">`);
+      expect(main.find(`a[href="${href}"]`)).toHaveLength(1);
     }
   });
 
@@ -2565,12 +2776,11 @@ function findOperationDocumentationProblems(
 
 // Tool generators need a type for each parameter and a JSON schema for each
 // response. Error responses of the data endpoints must name their `error`
-// codes, so that an agent can find the cause of an error. MCP errors are
-// JSON-RPC errors, and the health error keeps the shape that monitors read.
-const operationsWithOwnErrorShape = new Set(["sendMcpMessage", "getHealth"]);
+// codes, so that an agent can find the cause of an error. MCP uses JSON-RPC.
 
 function findFunctionCallingProblems(
-  operation: Record<string, unknown>
+  operation: Record<string, unknown>,
+  schemas: Record<string, unknown> | undefined
 ): string[] {
   const id = String(operation.operationId);
   const parameters = readArray(operation, "parameters").map((parameter) =>
@@ -2591,12 +2801,15 @@ function findFunctionCallingProblems(
       .filter(([, response]) => !readJsonSchema(response))
       .map(([status]) => `${id} response ${status} has no JSON schema`),
     responses
-      .filter(
-        ([status]) =>
-          Number(status) >= 400 && !operationsWithOwnErrorShape.has(id)
-      )
+      .filter(([status]) => Number(status) >= 400 && id !== "sendMcpMessage")
       .filter(([, response]) => {
-        const properties = readRecord(readJsonSchema(response), "properties");
+        const schema = readJsonSchema(response);
+        const ref =
+          typeof schema?.$ref === "string"
+            ? schema.$ref.split("/").at(-1)
+            : undefined;
+        const resolved = ref ? readRecord(schemas, ref) : schema;
+        const properties = readRecord(resolved, "properties");
         return readArray(readRecord(properties, "error"), "enum").length === 0;
       })
       .map(([status]) => `${id} response ${status} has no error codes`),

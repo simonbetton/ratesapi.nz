@@ -8,6 +8,7 @@ import {
   heroContent,
   homepageMeta,
   integrationNotes,
+  productTerm,
 } from "../components/rates-api-content";
 import { mcpRequest, requestExample } from "./api-examples";
 import { keyFactStats, keyFactsSummary } from "./key-facts";
@@ -49,7 +50,7 @@ const whenToUse = [
 function endpointsSection() {
   return [
     "## Endpoints",
-    "Every dataset has endpoints for the newest data, a single provider, and historical snapshots.",
+    `The ${productTerm} API has endpoints for the newest data, a single provider, and historical snapshots for each dataset.`,
     [
       "| Dataset | Newest rates | One provider | History |",
       "| --- | --- | --- | --- |",
@@ -66,6 +67,7 @@ const forAgents = [
   "## For AI agents",
   [
     `- [MCP endpoint](${apiLinks.mcpDocs}): \`POST ${apiOrigin}/api/v1/mcp\`, with the Streamable HTTP transport and no authentication. Call \`tools/list\` to find the tools.`,
+    `- [Rates API CLI](${apiLinks.cliDocs}): get current and historical rates as JSON in scripts and terminals`,
     `- [OpenAPI document](${apiLinks.openapiJson}): the contract for SDK and tool generators, with an operation ID and a description for each endpoint`,
     `- [llms.txt](${apiLinks.llmsTxt}): the documentation pages, listed for language models`,
   ].join("\n"),

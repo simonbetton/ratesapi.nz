@@ -92,6 +92,11 @@ const apiErrorKinds = {
     hint: "Send a date from availableDates. To get this list, send the request with no dates.",
     documentationUrl: `${referenceDocsUrl}/concepts#date-filters`,
   },
+  rate_limited: {
+    code: 429,
+    hint: "Wait for the number of seconds in Retry-After before sending another request.",
+    documentationUrl: `${referenceDocsUrl}#rate-limits`,
+  },
   server_error: {
     code: 500,
     hint: "Send the request again later. If the error continues, send GET /api/v1/health to see the status of each dataset.",
@@ -163,6 +168,7 @@ export const timeSeriesErrors = {
 };
 
 function errorResponse(options: {
+  title: string;
   errors: readonly [ApiErrorCode, ...ApiErrorCode[]];
   description: string;
   messageExamples: string[];
@@ -194,11 +200,16 @@ function errorResponse(options: {
         examples: [kind.documentationUrl],
       }),
     },
-    { additionalProperties: false, description: options.description }
+    {
+      additionalProperties: false,
+      title: options.title,
+      description: options.description,
+    }
   );
 }
 
 export const InvalidRequestError = errorResponse({
+  title: "InvalidRequestError",
   errors: ["invalid_request"],
   description:
     "The request is not correct. For example, a parameter has an incorrect format, or the endpoint does not use a parameter in the request.",
@@ -206,6 +217,7 @@ export const InvalidRequestError = errorResponse({
 });
 
 export const InvalidTimeSeriesRequestError = errorResponse({
+  title: "InvalidTimeSeriesRequestError",
   errors: ["invalid_request"],
   description:
     "The request is not correct. For example, a date is not in YYYY-MM-DD format, or `startDate` is after `endDate`. Refer to the endpoint description for the date rules.",
@@ -216,12 +228,14 @@ export const InvalidTimeSeriesRequestError = errorResponse({
 });
 
 export const InstitutionNotFoundError = errorResponse({
+  title: "InstitutionNotFoundError",
   errors: ["institution_not_found"],
   description: "The API did not find an institution with this ID.",
   messageExamples: ["Institution not found"],
 });
 
 export const IssuerNotFoundError = errorResponse({
+  title: "IssuerNotFoundError",
   errors: ["issuer_not_found"],
   description: "The API did not find an issuer with this ID.",
   messageExamples: ["Issuer not found"],
@@ -231,6 +245,7 @@ const timeSeriesNotFoundDescription =
   "The API did not find data for the parameters in the request. For example, there is no snapshot for the date. Use `availableDates` to find the dates that have a snapshot.";
 
 export const TimeSeriesNotFoundError = errorResponse({
+  title: "TimeSeriesNotFoundError",
   errors: ["no_data", "institution_not_found"],
   description: timeSeriesNotFoundDescription,
   messageExamples: [
@@ -240,6 +255,7 @@ export const TimeSeriesNotFoundError = errorResponse({
 });
 
 export const IssuerTimeSeriesNotFoundError = errorResponse({
+  title: "IssuerTimeSeriesNotFoundError",
   errors: ["no_data", "issuer_not_found"],
   description: timeSeriesNotFoundDescription,
   messageExamples: [
@@ -249,10 +265,18 @@ export const IssuerTimeSeriesNotFoundError = errorResponse({
 });
 
 export const ServerError = errorResponse({
+  title: "ServerError",
   errors: ["server_error"],
   description:
     "An error occurred on the server. Send the request again. If the error continues, refer to the `/api/v1/health` endpoint.",
   messageExamples: ["An error occurred while retrieving mortgage rates data"],
+});
+
+export const RateLimitError = errorResponse({
+  title: "RateLimitError",
+  errors: ["rate_limited"],
+  description: "The REST request quota has been reached.",
+  messageExamples: ["Too many requests"],
 });
 
 const dateParameterPattern = "^\\d{4}-\\d{2}-\\d{2}$";
@@ -364,6 +388,7 @@ export const HealthResponse = t.Object(
 
 export const HealthErrorResponse = t.Object(
   {
+    ...ServerError.properties,
     status: t.Literal("error", {
       description:
         "The status of the API. The value `error` shows that the API cannot read its database.",
@@ -376,6 +401,7 @@ export const HealthErrorResponse = t.Object(
   },
   {
     additionalProperties: false,
+    title: "HealthErrorResponse",
     description: "The API cannot read its database.",
   }
 );

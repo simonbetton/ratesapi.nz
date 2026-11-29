@@ -68,6 +68,15 @@ const pageHead = `
       .reference-support:hover {
         background: #194b3c;
       }
+      .reference-summary {
+        max-width: 48rem;
+        margin: 0 auto;
+        padding: 2rem 1rem;
+        font: 1rem/1.5 system-ui, sans-serif;
+      }
+      body:has(.scalar-api-reference h1) .reference-summary {
+        display: none;
+      }
     </style>
     `;
 
@@ -77,21 +86,19 @@ const referenceHeader = `<header class="reference-header">
       </a>
     </header>`;
 
-// Crawlers and readers without JavaScript get this summary. Scalar renders
-// the full reference from /openapi/json in the browser.
-const noscriptSummary = `<noscript>
-      <main style="max-width: 48rem; margin: 0 auto; padding: 2rem 1rem; font-family: system-ui, sans-serif; line-height: 1.5">
+// Keep the summary available until the interactive reference has rendered.
+const referenceSummary = `<main class="reference-summary">
         <h1>NZ Interest Rates API Reference (OpenAPI)</h1>
-        <p>Rates API is a free JSON API for the interest rates of New Zealand banks and lenders: mortgages, personal loans, car loans and credit cards. You do not need an API key. Turn on JavaScript to see the interactive reference.</p>
+        <p>Rates API is a free JSON API for the interest rates of New Zealand banks and lenders. It covers mortgages, personal loans, car loans, and credit cards. Requests need no API key.</p>
         <h2>Endpoints</h2>
         <ul>
-          <li><code>GET /api/v1/mortgage-rates</code>: the newest mortgage rates for all institutions.</li>
-          <li><code>GET /api/v1/personal-loan-rates</code>: the newest personal loan rates.</li>
-          <li><code>GET /api/v1/car-loan-rates</code>: the newest car loan rates.</li>
-          <li><code>GET /api/v1/credit-card-rates</code>: the newest credit card rates and fees.</li>
-          <li><code>GET /api/v1/mortgage-rates/time-series</code>: daily snapshots of earlier rates. Each dataset has a <code>/time-series</code> endpoint.</li>
-          <li><code>GET /api/v1/health</code>: the API status, and the time of the last change and the last check of each dataset.</li>
-          <li><code>POST /api/v1/mcp</code>: the Model Context Protocol (MCP) endpoint for AI agents.</li>
+          <li><code>GET /api/v1/mortgage-rates</code> returns current mortgage rates. Use <code>termInMonths=12</code> to get one-year fixed rates.</li>
+          <li><code>GET /api/v1/personal-loan-rates</code> returns current personal loan rates.</li>
+          <li><code>GET /api/v1/car-loan-rates</code> returns current vehicle finance rates.</li>
+          <li><code>GET /api/v1/credit-card-rates</code> returns current credit card rates and fees.</li>
+          <li><code>GET /api/v1/mortgage-rates/time-series</code> returns historical snapshots. Each dataset has a <code>/time-series</code> endpoint. Use <code>date</code> for one day or <code>startDate</code> and <code>endDate</code> for a range.</li>
+          <li><code>GET /api/v1/health</code> reports API status and when each dataset last changed and was last checked.</li>
+          <li><code>POST /api/v1/mcp</code> lets MCP clients discover and call tools for the same data.</li>
         </ul>
         <h2>More documentation</h2>
         <ul>
@@ -99,8 +106,7 @@ const noscriptSummary = `<noscript>
           <li><a href="https://www.ratesapi.nz/docs/api-reference">API reference guides</a></li>
           <li><a href="/openapi.json">OpenAPI document (JSON)</a></li>
         </ul>
-      </main>
-    </noscript>`;
+      </main>`;
 
 let page: string | undefined;
 
@@ -113,7 +119,7 @@ export function openApiPage(): string {
 
 // ScalarRender gives the same page (and Elysia theme) as the openapi()
 // plugin. Its <head> only has a title and the full API description, so this
-// function replaces the head tags before the first <style>, adds a noscript
+// function replaces the head tags before the first <style>, adds the HTML
 // summary, and loads the pinned bundle with defer and integrity.
 function buildOpenApiPage(): string {
   const html = ScalarRender(
@@ -136,7 +142,7 @@ function buildOpenApiPage(): string {
     ["<html>", '<html lang="en">'],
     [
       configurationScript,
-      `${referenceHeader}\n    ${noscriptSummary}\n    ${configurationScript}`,
+      `${referenceHeader}\n    ${referenceSummary}\n    ${configurationScript}`,
     ],
     [
       `<script src="${scalarBundleUrl}" crossorigin></script>`,

@@ -23,7 +23,11 @@ export function DeveloperSection() {
           <p>
             Give your assistant a structured way to retrieve lending rates. The
             public MCP endpoint supports tool discovery and calls for current
-            and historical data.
+            and historical data. Use the{" "}
+            <a className="underline underline-offset-4" href={apiLinks.cliDocs}>
+              Rates API CLI
+            </a>{" "}
+            in scripts and terminals.
           </p>
           <a className="text-link" href={apiLinks.mcpDocs}>
             Read the MCP integration guide{" "}
