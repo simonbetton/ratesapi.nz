@@ -227,28 +227,55 @@ describe("homepageMarkdown", () => {
 
 test("server-renders meaningful homepage content and developer links", () => {
   const html = renderToStaticMarkup(createElement(Page, { keyFacts: facts }));
-  const main =
-    html.match(/<main\b[^>]*>(?<main>[\s\S]*?)<\/main>/u)?.groups?.main ?? "";
-  const text = main.replaceAll(/<[^>]*>/gu, "").trim();
-  const headings = [...main.matchAll(/<h(?<level>[1-6])\b/gu)].map((match) =>
-    Number(match.groups?.level)
-  );
+  const readableHtml = new HTMLRewriter()
+    .on("script, style, noscript", {
+      element(element) {
+        element.remove();
+      },
+    })
+    .transform(html);
+  const mainText: string[] = [];
+  const headings: number[] = [];
+  const renderedLinks = new Set<string | null>();
+  let productHeading = "";
+  new HTMLRewriter()
+    .on("main", {
+      text(chunk) {
+        mainText.push(chunk.text);
+      },
+    })
+    .on("main h1, main h2, main h3, main h4, main h5, main h6", {
+      element(heading) {
+        headings.push(Number(heading.tagName.slice(1)));
+      },
+    })
+    .on("main h2#endpoints-title", {
+      text(chunk) {
+        productHeading += chunk.text;
+      },
+    })
+    .on("a[href]", {
+      element(link) {
+        renderedLinks.add(link.getAttribute("href"));
+      },
+    })
+    .transform(readableHtml);
 
-  expect(text.length).toBeGreaterThan(500);
+  expect(mainText.join("").trim().length).toBeGreaterThan(500);
   expect(headings.filter((heading) => heading === 1)).toEqual([1]);
   expect(
     headings.every(
       (heading, index) => heading <= (headings[index - 1] ?? 0) + 1
     )
   ).toBe(true);
-  expect(main).toContain(`>${productTerm} API</h2>`);
+  expect(productHeading).toBe(`${productTerm} API`);
   for (const href of [
     "https://www.ratesapi.nz/docs/api-reference/cli",
     "https://www.ratesapi.nz/docs/api-reference/ai-integration",
     "https://www.ratesapi.nz/docs",
     "https://github.com/simonbetton/ratesapi.nz",
   ]) {
-    expect(html).toContain(`href="${href}"`);
+    expect(renderedLinks.has(href)).toBe(true);
   }
 });
 
