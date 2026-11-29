@@ -38,6 +38,7 @@ let fetchSpy: ReturnType<typeof spyOn<typeof network, "fetch">> | undefined;
 afterEach(() => {
   fetchSpy?.mockRestore();
   forgetCategory("mortgage");
+  forgetCategory("car-loan");
 });
 
 function respond(url: string | URL | Request) {
@@ -74,7 +75,7 @@ test("a failed monthly request cannot turn into a successful chart with silently
   expect(result.status).toBe("error");
 });
 
-test("an explicit history retry recovers without reloading the category or page", async () => {
+test("a history retry stays recovered when the category is remounted", async () => {
   fetchSpy = spyOn(network, "fetch").mockResolvedValue(
     new Response("Offline", { status: 503 })
   );
@@ -82,9 +83,43 @@ test("an explicit history retry recovers without reloading the category or page"
   const failed = await initial;
   expect(failed.status).toBe("error");
   expect(loadHistory("mortgage", "2026-11-10")).toBe(initial);
+  expect(fetchSpy).toHaveBeenCalledTimes(1);
+
   fetchSpy.mockImplementation(async (url) => respond(url));
-  const retry = loadHistory("mortgage", "2026-11-10", 1);
+  const retry = loadHistory("mortgage", "2026-11-10", { retry: true });
+  expect(loadHistory("mortgage", "2026-11-10")).toBe(retry);
   const recovered = await retry;
   expect(recovered.status).toBe("success");
-  expect(loadHistory("mortgage", "2026-11-10", 1)).toBe(retry);
+  // The retry loads the index and the two distinct snapshot days once.
+  expect(fetchSpy).toHaveBeenCalledTimes(4);
+
+  fetchSpy.mockResolvedValueOnce(
+    Response.json({ availableDates: [], timeSeries: {} })
+  );
+  const other = loadHistory("car-loan", "2026-11-10");
+  await expect(other).resolves.toMatchObject({ status: "success" });
+  expect(loadHistory("mortgage", "2026-11-10")).toBe(retry);
+  expect(fetchSpy).toHaveBeenCalledTimes(5);
+
+  forgetCategory("mortgage");
+  expect(loadHistory("car-loan", "2026-11-10")).toBe(other);
+  expect(loadHistory("mortgage", "2026-11-10")).not.toBe(retry);
+  await loadHistory("mortgage", "2026-11-10");
+});
+
+test("an earlier history request finishing last cannot replace its retry", async () => {
+  const pending = Promise.withResolvers<Response>();
+  fetchSpy = spyOn(network, "fetch")
+    .mockReturnValueOnce(pending.promise)
+    .mockResolvedValueOnce(
+      Response.json({ availableDates: [], timeSeries: {} })
+    );
+
+  const initial = loadHistory("mortgage", "2026-11-10");
+  const retry = loadHistory("mortgage", "2026-11-10", { retry: true });
+  await expect(retry).resolves.toMatchObject({ status: "success" });
+  pending.resolve(new Response("Offline", { status: 503 }));
+  await expect(initial).resolves.toMatchObject({ status: "error" });
+  expect(loadHistory("mortgage", "2026-11-10")).toBe(retry);
+  expect(fetchSpy).toHaveBeenCalledTimes(2);
 });
