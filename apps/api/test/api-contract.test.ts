@@ -616,6 +616,99 @@ describe("v1 API contract", () => {
   });
 });
 
+describe("historical rate ranges", () => {
+  const dates = Array.from(
+    { length: 22 },
+    (_, i) => `2026-04-${String(i + 1).padStart(2, "0")}`
+  );
+  const emptyDate = "2026-04-17";
+  function historyOf(
+    snapshot: SupportedModels
+  ): Record<string, SupportedModels> {
+    return Object.fromEntries(
+      dates.map((date) => [
+        date,
+        date === emptyDate ? { ...snapshot, data: [] } : snapshot,
+      ])
+    );
+  }
+  const db = createD1Mock({
+    latest: {},
+    historical: {
+      "mortgage-rates": historyOf(mortgageRates),
+      "car-loan-rates": historyOf(carLoanRates),
+      "personal-loan-rates": historyOf(personalLoanRates),
+      "credit-card-rates": historyOf(creditCardRates),
+    },
+  });
+  function range(dataset: string, query: string) {
+    return requestWithEnv(
+      () => ({ ENVIRONMENT: "test", RATESAPI_DB: db }),
+      `/api/v1/${dataset}/time-series?${query}`,
+      "http://localhost"
+    );
+  }
+  test.each([
+    ["mortgage-rates", "institutionId", "institution:ANZ", "no_data"],
+    [
+      "personal-loan-rates",
+      "institutionId",
+      "institution:ASB",
+      "institution_not_found",
+    ],
+    [
+      "car-loan-rates",
+      "institutionId",
+      "institution:ASB",
+      "institution_not_found",
+    ],
+    ["credit-card-rates", "issuerId", "issuer:AMEX", "issuer_not_found"],
+  ] as const)(
+    "%s distinguishes missing days and missing filter matches",
+    async (dataset, key, id, missingError) => {
+      const days = "startDate=2026-04-02&endDate=2026-04-21";
+      const term = dataset === "mortgage-rates" ? "&termInMonths=12" : "";
+      const response = await range(dataset, `${days}&${key}=${id}${term}`);
+      expect(response.status).toBe(200);
+      const body = requireRecord(await jsonBody(response));
+      expect(body.availableDates).toEqual(dates);
+      const expectedDays = dates
+        .slice(1, -1)
+        .filter((date) => date !== emptyDate);
+      const series = requireRecord(body.timeSeries);
+      expect(Object.keys(series)).toEqual(expectedDays);
+      if (dataset === "mortgage-rates") {
+        expect(series["2026-04-21"]).toMatchObject({
+          data: [{ products: [{ rates: [{ termInMonths: 12 }] }] }],
+        });
+      }
+      const filteredOut = await range(dataset, `${days}&${key}=missing`);
+      expect(filteredOut.status).toBe(404);
+      expect(await filteredOut.json()).toMatchObject({ error: missingError });
+      const missing = await range(
+        dataset,
+        "startDate=2026-04-24&endDate=2026-04-26"
+      );
+      expect(missing.status).toBe(404);
+      expect(await missing.json()).toMatchObject({
+        error: "no_data",
+        message: "No data available between 2026-04-24 and 2026-04-26",
+      });
+    }
+  );
+
+  test("returns an empty stored dataset in an unfiltered range", async () => {
+    const response = await range(
+      "mortgage-rates",
+      `startDate=${emptyDate}&endDate=${emptyDate}`
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      timeSeries: { [emptyDate]: { data: [] } },
+    });
+  });
+});
+
 // The hand-authored shape MCP_TOOLS advertises. Kept here
 // (not imported) so the test fails if the discovery output's shape drifts,
 // including if a TypeBox-derived schema were to leak internal keys: an HTTP
@@ -2467,21 +2560,36 @@ function selectAll(
       return [];
     }
 
-    return Object.keys(data.historical[dataType] ?? {}).map((date) => ({
-      date,
-    }));
+    return Object.keys(data.historical[dataType] ?? {})
+      .toSorted()
+      .map((date) => ({
+        date,
+      }));
   }
 
   if (sql.includes("SELECT date, data FROM historical_data")) {
-    const dataType = readDataType(boundValues[0]);
-    const startDate = readString(boundValues[1]);
-    const endDate = readString(boundValues[2]);
-    if (!dataType || !startDate || !endDate) {
+    const [type, lower, upper, pageSize] = boundValues;
+    const dataType = readDataType(type);
+    const startDate = readString(lower);
+    const endDate = readString(upper);
+    if (
+      !dataType ||
+      !startDate ||
+      !endDate ||
+      typeof pageSize !== "number" ||
+      !sql.includes("LIMIT ?")
+    ) {
       return [];
     }
 
+    const inclusive = sql.includes("date >= ?");
     return Object.entries(data.historical[dataType] ?? {})
-      .filter(([date]) => date >= startDate && date <= endDate)
+      .filter(
+        ([date]) =>
+          (inclusive ? date >= startDate : date > startDate) && date <= endDate
+      )
+      .toSorted(([left], [right]) => left.localeCompare(right))
+      .slice(0, pageSize)
       .map(([date, snapshot]) => ({
         date,
         data: toSavableJson(snapshot),

@@ -155,26 +155,26 @@ async function getDateRangeTimeSeries<
     return errorResult<T, ResponseType>(timeSeriesErrors.startAfterEnd());
   }
 
-  const timeSeriesData = await loadTimeSeriesData(
+  const { timeSeries, hasSnapshots } = await loadTimeSeriesData(
     options.dataType,
     startDate,
     endDate,
     options.db,
-    options.schema
+    options.schema,
+    availableDates,
+    (snapshot) => {
+      const filtered = filterDataByEntityId(snapshot, options.entityId);
+      return options.entityId && filtered.data.length === 0 ? null : filtered;
+    }
   );
 
-  if (Object.keys(timeSeriesData).length === 0) {
+  if (!hasSnapshots) {
     return errorResult<T, ResponseType>(
       timeSeriesErrors.noSnapshotInRange(startDate, endDate)
     );
   }
 
-  const filteredTimeSeries = filterTimeSeriesByEntityId(
-    timeSeriesData,
-    options.entityId
-  );
-
-  if (options.entityId && Object.keys(filteredTimeSeries).length === 0) {
+  if (Object.keys(timeSeries).length === 0) {
     return errorResult<T, ResponseType>(
       entityNotFoundError(
         options.entityName,
@@ -186,30 +186,9 @@ async function getDateRangeTimeSeries<
 
   return successResult<T, ResponseType>(
     options.responseType,
-    filteredTimeSeries,
+    timeSeries,
     availableDates
   );
-}
-
-function filterTimeSeriesByEntityId<T extends EntityRates>(
-  timeSeriesData: Record<string, T>,
-  entityId?: string
-): Record<string, T> {
-  if (!entityId) {
-    return timeSeriesData;
-  }
-
-  const filteredTimeSeries: Record<string, T> = {};
-
-  for (const [date, data] of Object.entries(timeSeriesData)) {
-    const filteredData = filterDataByEntityId(data, entityId);
-
-    if (filteredData.data.length > 0) {
-      filteredTimeSeries[date] = filteredData;
-    }
-  }
-
-  return filteredTimeSeries;
 }
 
 function filterDataByEntityId<T extends EntityRates>(
@@ -221,15 +200,12 @@ function filterDataByEntityId<T extends EntityRates>(
   }
 
   const normalizedEntityId = entityId.toLowerCase();
-  const filteredData = structuredClone(data);
-  const filteredEntities = data.data.filter(
-    (entity) => entity.id.toLowerCase() === normalizedEntityId
-  );
-
-  filteredData.data.length = 0;
-  filteredData.data.push(...filteredEntities);
-
-  return filteredData;
+  return {
+    ...data,
+    data: data.data.filter(
+      (entity) => entity.id.toLowerCase() === normalizedEntityId
+    ),
+  };
 }
 
 function successResult<T extends EntityRates, ResponseType extends string>(
