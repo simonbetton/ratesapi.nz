@@ -804,6 +804,35 @@ describe("complete dataset publication", () => {
     expect(result.model).toBeNull();
     expect(result.blockers.join(" ")).toContain("Duplicate");
   });
+
+  test("a product ID collision blocks only the affected lender", async () => {
+    const adapter = source("anz-mortgage");
+    const result = await collectDirectDataset(
+      "mortgage-rates",
+      [...registry, ...institutions.filter((item) => item.id === "asb")],
+      [
+        {
+          ...adapter,
+          parse: () =>
+            ["Home Loan", "Home-Loan"].map((product) => ({
+              product,
+              rate: 5,
+              termInMonths: 12,
+              sourceUrl: adapter.urls[0] ?? "",
+            })),
+        },
+        source("asb-mortgage"),
+      ],
+      fixtureFetch
+    );
+    expect(result.blockers).toContainEqual(
+      expect.stringContaining("anz: Duplicate product/rate identifiers")
+    );
+    expect(result.model).toBeNull();
+    expect(result.publishable?.data.map((lender) => lender.id)).toEqual([
+      "institution:asb",
+    ]);
+  });
 });
 
 describe("first-party fetch boundary", () => {
