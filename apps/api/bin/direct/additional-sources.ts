@@ -46,7 +46,10 @@ const aucklandDate = new Intl.DateTimeFormat("en-NZ", {
 
 function checkFinanceNowExpiry(expiry: string, observedAt: Date) {
   const [day = "", monthName = "", year] = expiry.split(" ");
-  const month = String(monthNames.indexOf(monthName) + 1).padStart(2, "0");
+  const monthIndex = monthNames.findIndex(
+    (name) => name.toLowerCase() === monthName.toLowerCase()
+  );
+  const month = String(monthIndex + 1).padStart(2, "0");
   const lastDay = `${year}-${month}-${day.padStart(2, "0")}`;
   if (!isValidIsoDate(lastDay)) {
     throw new Error(

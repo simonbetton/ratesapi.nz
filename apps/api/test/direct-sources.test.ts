@@ -192,6 +192,7 @@ describe("direct source parsers", () => {
   for (const dataset of ["personal-loan-rates", "car-loan-rates"] as const) {
     test.each([
       ["14 January 2027", "2027-01-14T10:59:59.999Z", "ok"],
+      ["14 JANUARY 2027", "2027-01-14T10:59:59.999Z", "ok"],
       ["14 January 2027", "2027-01-14T11:00:00Z", "failed"],
       ["14 July 2027", "2027-07-14T11:59:59.999Z", "ok"],
       ["14 July 2027", "2027-07-14T12:00:00Z", "failed"],
@@ -209,13 +210,33 @@ describe("direct source parsers", () => {
             const html = await fixtureFetch(url);
             return html.replace("until 14 January 2027", `until ${expiry}`);
           },
-          new Date(observedAt)
+          captureDate,
+          { observationClock: () => new Date(observedAt) }
         );
         expect(result.sources[0]?.status).toBe(status);
         expect(result.publishable !== null).toBe(status === "ok");
       }
     );
   }
+
+  test("Finance Now rechecks the current Auckland day when parsing after midnight", async () => {
+    const started = new Date("2027-01-14T10:59:59.999Z");
+    let observed = started;
+    const result = await collectDirectDataset(
+      "car-loan-rates",
+      institutions.filter((item) => item.id === "finance-now"),
+      [source("finance-now-car-loan-rates")],
+      (url) => {
+        observed = new Date("2027-01-14T11:00:00Z");
+        return fixtureFetch(url);
+      },
+      started,
+      { observationClock: () => observed }
+    );
+    expect(result.checkedAt).toBe(started.toISOString());
+    expect(result.sources[0]?.error).toContain("promotion has expired");
+    expect(result.publishable).toBeNull();
+  });
 
   test.each(directSources)(
     "$id reads captured first-party content and rejects an empty page",
@@ -725,7 +746,8 @@ describe("complete dataset publication", () => {
       ],
       directSources,
       fixtureFetch,
-      captureDate
+      captureDate,
+      { observationClock: () => captureDate }
     );
     expect(result.sources.every((item) => item.status === "ok")).toBe(true);
     expect(result.preview?.data.length).toBeGreaterThan(0);
@@ -1090,7 +1112,8 @@ describe("document and expanded-source safeguards", () => {
       institutions,
       directSources,
       fixtureFetch,
-      captureDate
+      captureDate,
+      { observationClock: () => captureDate }
     );
     expect(result.blockers).toEqual([]);
     expect(result.model).not.toBeNull();

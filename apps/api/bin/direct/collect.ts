@@ -243,13 +243,18 @@ function summarizeSourceFailures(
   }
 }
 
+interface CollectionOptions {
+  retryFetchPage?: FetchPage;
+  observationClock?: () => Date;
+}
+
 export async function collectDirectDataset(
   dataset: DataType,
   institutions: readonly Institution[],
   allSources: readonly DirectSource[],
   fetchPage: FetchPage = createSourceFetcher(),
   now = new Date(),
-  options: { retryFetchPage?: FetchPage } = {}
+  options: CollectionOptions = {}
 ): Promise<CollectionResult> {
   const sources = allSources.filter((source) => source.dataset === dataset);
   const blockers: string[] = [];
@@ -284,8 +289,7 @@ export async function collectDirectDataset(
     sources,
     institutions,
     fetchPage,
-    now,
-    options.retryFetchPage
+    options
   );
   summarizeSourceFailures(
     results.values(),
@@ -327,8 +331,7 @@ async function collectSourceAttempts(
   sources: readonly DirectSource[],
   institutions: readonly Institution[],
   fetchPage: FetchPage,
-  observedAt: Date,
-  retryFetchPage?: FetchPage
+  { observationClock = () => new Date(), retryFetchPage }: CollectionOptions
 ) {
   const results = new Map<string, SourceResult>();
   const sourceRates = new Map<string, Observation[]>();
@@ -387,7 +390,7 @@ async function collectSourceAttempts(
               }
             }
             phase = "extraction";
-            const rates = source.parse(pages, observedAt);
+            const rates = source.parse(pages, observationClock());
             validateObservations({ ...source, urls: permittedUrls }, rates);
             sourceRates.set(source.id, rates);
             results.set(source.id, {
