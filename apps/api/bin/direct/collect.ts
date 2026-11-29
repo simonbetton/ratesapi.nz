@@ -284,6 +284,7 @@ export async function collectDirectDataset(
     sources,
     institutions,
     fetchPage,
+    now,
     options.retryFetchPage
   );
   summarizeSourceFailures(
@@ -326,6 +327,7 @@ async function collectSourceAttempts(
   sources: readonly DirectSource[],
   institutions: readonly Institution[],
   fetchPage: FetchPage,
+  observedAt: Date,
   retryFetchPage?: FetchPage
 ) {
   const results = new Map<string, SourceResult>();
@@ -385,7 +387,7 @@ async function collectSourceAttempts(
               }
             }
             phase = "extraction";
-            const rates = source.parse(pages);
+            const rates = source.parse(pages, observedAt);
             validateObservations({ ...source, urls: permittedUrls }, rates);
             sourceRates.set(source.id, rates);
             results.set(source.id, {

@@ -1,6 +1,7 @@
 import { load } from "cheerio";
 
 import type { DataType } from "../../src/lib/data-loader";
+import { isValidIsoDate } from "../../src/models/api";
 import {
   matchingTable,
   page,
@@ -22,6 +23,47 @@ const hbs = "https://www.heretaungabuildingsociety.co.nz/borrow/";
 const fmt = "https://fmt.co.nz/lending-criteria-and-rates/";
 const general = "https://generalfinance.co.nz/loans/";
 const welcome = "https://www.welcome.co.nz/borrow/";
+const monthNames = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+const aucklandDate = new Intl.DateTimeFormat("en-NZ", {
+  timeZone: "Pacific/Auckland",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+function checkFinanceNowExpiry(expiry: string, observedAt: Date) {
+  const [day = "", monthName = "", year] = expiry.split(" ");
+  const month = String(monthNames.indexOf(monthName) + 1).padStart(2, "0");
+  const lastDay = `${year}-${month}-${day.padStart(2, "0")}`;
+  if (!isValidIsoDate(lastDay)) {
+    throw new Error(
+      "Invalid Finance Now promotion expiry; review current disclosure"
+    );
+  }
+  const observed = Object.fromEntries(
+    aucklandDate
+      .formatToParts(observedAt)
+      .map(({ type, value }) => [type, value])
+  );
+  if (`${observed.year}-${observed.month}-${observed.day}` > lastDay) {
+    throw new Error(
+      "Finance Now promotion has expired; review current disclosure"
+    );
+  }
+}
 
 function single(
   institution: string,
@@ -72,19 +114,14 @@ function financeNowSource(
         cloudChallenge: true,
       },
     },
-    parse(pages) {
+    parse(pages, observedAt = new Date()) {
       const text = plainText(page(pages, financeNow));
       const match = requiredMatch(
         text,
         /Interest rates for personal loans range from (?<rate>[\d.]+)% to (?<maximum>[\d.]+)% p\.a\. until (?<expiry>\d{1,2} [A-Za-z]+ \d{4})/u
       );
       const expiry = match[3] ?? "";
-      const expiresAt = Date.parse(`${expiry} 23:59:59 GMT+1300`);
-      if (!Number.isFinite(expiresAt) || Date.now() > expiresAt) {
-        throw new Error(
-          "Finance Now promotion has expired; review current disclosure"
-        );
-      }
+      checkFinanceNowExpiry(expiry, observedAt);
       return [
         {
           product: "Personal Loan",
