@@ -129,7 +129,8 @@ function buildOpenApiPage(): string {
       version: openApiDocumentation.info.version,
     },
     {
-      url: "openapi/json",
+      // Both /openapi and /openapi/ resolve the document from the site root.
+      url: "/openapi.json",
       version: scalarBundle.version,
       cdn: scalarBundleUrl,
       _integration: "elysiajs",
