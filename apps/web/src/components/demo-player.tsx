@@ -29,11 +29,10 @@ const responseNotes: Record<RequestState["status"], ReactNode> = {
   loading: "Fetching the selected mortgage term from ratesapi.nz.",
   success: (
     <>
-      <code>lastUpdated</code> is the snapshot time. It can stay the same after
-      unchanged or partial collections. <code>timestamp</code> shows when the
-      API generated this response. For the last complete check, see{" "}
-      <code>lastChecked</code> in the{" "}
-      <a href={apiLinks.health}>health endpoint</a>.
+      <code>lastUpdated</code> can stay the same after unchanged or partial
+      collections. <code>timestamp</code> shows when the API generated this
+      response. For dataset freshness, see <code>lastChecked</code> and{" "}
+      <code>stale</code> in the <a href={apiLinks.health}>health endpoint</a>.
     </>
   ),
   error: "No live data loaded. You can retry using Run request.",

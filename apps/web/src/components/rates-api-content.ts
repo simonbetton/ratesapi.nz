@@ -89,9 +89,11 @@ export const integrationNotes: { question: string; answer: Inline[] }[] = [
     answer: [
       "Direct collections use institution websites and include a sourceUrl. Collection is scheduled every four hours. For each dataset, the ",
       { text: "health endpoint", href: apiLinks.health },
-      " reports ",
+      " reports the time of the last complete check (",
       { code: "lastChecked" },
-      ", the time of its last complete check. In rate responses, ",
+      ") and whether that check is more than 12 hours old (",
+      { code: "stale" },
+      "). In rate responses, ",
       { code: "lastUpdated" },
       " can stay the same after unchanged or partial collections. Confirm rates and eligibility with the provider before relying on an offer. ",
       {
