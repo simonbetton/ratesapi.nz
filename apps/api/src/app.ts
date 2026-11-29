@@ -9,6 +9,7 @@ import { openApiDocumentation, toOpenApiDocument } from "./lib/openapi";
 import type { OpenApiServer } from "./lib/openapi";
 import { openApiPage } from "./lib/openapi-page";
 import { responseHeaders } from "./lib/response-headers";
+import { limitRestRequest } from "./lib/rest-policy";
 import type { GetEnv } from "./lib/routing";
 import {
   apiError,
@@ -44,6 +45,7 @@ export function createApp(getEnv: GetEnv, options: CreateAppOptions = {}) {
       cors({
         origin: "*",
         credentials: false,
+        exposeHeaders: "*",
         maxAge: 600,
       })
     )
@@ -66,8 +68,8 @@ export function createApp(getEnv: GetEnv, options: CreateAppOptions = {}) {
         } catch (error) {
           log.error({ error }, "Health check failed");
           return status(500, {
+            ...apiError("server_error", "Unable to read data freshness"),
             status: healthStatusError,
-            message: "Unable to read data freshness",
             timestamp: new Date().toISOString(),
           });
         }
@@ -125,6 +127,9 @@ export function createApp(getEnv: GetEnv, options: CreateAppOptions = {}) {
       return status(body.code, body);
     })
     .use(apiRoutes)
+    .onRequest(({ request, set }) =>
+      limitRestRequest(getEnv, request, set.headers)
+    )
     // /openapi.json is the conventional path, which agents and tools try
     // first. /openapi/json is the path of the openapi() plugin, and existing
     // clients use it. Both paths give the same document.

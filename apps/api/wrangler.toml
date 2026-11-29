@@ -58,6 +58,11 @@ invocation_logs = true
 [vars]
 ENVIRONMENT = "production"
 
+[[ratelimits]]
+name = "REST_RATE_LIMITER"
+namespace_id = "3843528171"
+simple = { limit = 600, period = 60 }
+
 # Production D1 Database Configuration
 [[d1_databases]]
 binding = "RATESAPI_DB"
@@ -68,6 +73,11 @@ database_id = "a1156f15-7043-4616-98de-c5f2d2d3ac63"
 [env.development]
 [env.development.vars]
 ENVIRONMENT = "development"
+
+[[env.development.ratelimits]]
+name = "REST_RATE_LIMITER"
+namespace_id = "3843528172"
+simple = { limit = 600, period = 60 }
 
 # Development D1 Database Configuration
 [[env.development.d1_databases]]

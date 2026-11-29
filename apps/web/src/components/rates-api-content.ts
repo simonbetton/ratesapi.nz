@@ -2,10 +2,11 @@ import type { Inline } from "../lib/page-content";
 import { apiUrl, docsUrl } from "../lib/site-urls";
 
 const openApiUrl = apiUrl("/openapi");
+export const productTerm = "New Zealand interest rates";
 
 // The homepage's <title> and descriptions. The Markdown homepage uses them too.
 export const homepageMeta = {
-  title: "Free NZ Mortgage & Interest Rates API (JSON) | Rates API",
+  title: "Rates API | New Zealand Interest Rates API",
   description:
     "Free JSON API for NZ mortgage, personal loan, car loan and credit card interest rates from New Zealand lenders. Collection scheduled every four hours, with daily history. No API key.",
   socialDescription:
@@ -27,6 +28,7 @@ export const apiLinks = {
   concepts: docsUrl("/api-reference/concepts"),
   llmsTxt: docsUrl("/llms.txt"),
   mcpDocs: docsUrl("/api-reference/ai-integration"),
+  cliDocs: docsUrl("/api-reference/cli"),
   source: "https://github.com/simonbetton/ratesapi.nz",
   openSource: docsUrl("/open-source"),
   localDevelopment: docsUrl("/open-source/local-development"),

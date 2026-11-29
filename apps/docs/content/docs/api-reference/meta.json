@@ -4,7 +4,9 @@
     "index",
     "quickstart",
     "ai-integration",
+    "cli",
     "concepts",
+    "versioning",
     "[OpenAPI Reference](/openapi)"
   ]
 }

@@ -1,13 +1,20 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
 
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
 import {
   lastCommitDate,
   renderSitemap,
   sitemapPages,
   sitemapXml,
 } from "../sitemap";
-import { integrationNotes } from "../src/components/rates-api-content";
+import { Page } from "../src/components/composition";
+import {
+  integrationNotes,
+  productTerm,
+} from "../src/components/rates-api-content";
 import {
   homepageMarkdown,
   notFoundMarkdown,
@@ -178,6 +185,13 @@ describe("homepageMarkdown", () => {
     expect(homepageMarkdown(null)).toContain("New Zealand lenders");
   });
 
+  test("describes the main product and links to the CLI guide", () => {
+    expect(markdown).toContain(productTerm);
+    expect(markdown).toContain(
+      "[Rates API CLI](https://www.ratesapi.nz/docs/api-reference/cli)"
+    );
+  });
+
   test("tells agents when to use the API and how to call it", () => {
     expect(markdown).toContain(
       "`GET https://www.ratesapi.nz/api/v1/mortgage-rates?termInMonths=12`"
@@ -209,6 +223,33 @@ describe("homepageMarkdown", () => {
       expect(match.groups?.href).toStartWith("https://");
     }
   });
+});
+
+test("server-renders meaningful homepage content and developer links", () => {
+  const html = renderToStaticMarkup(createElement(Page, { keyFacts: facts }));
+  const main =
+    html.match(/<main\b[^>]*>(?<main>[\s\S]*?)<\/main>/u)?.groups?.main ?? "";
+  const text = main.replaceAll(/<[^>]*>/gu, "").trim();
+  const headings = [...main.matchAll(/<h(?<level>[1-6])\b/gu)].map((match) =>
+    Number(match.groups?.level)
+  );
+
+  expect(text.length).toBeGreaterThan(500);
+  expect(headings.filter((heading) => heading === 1)).toEqual([1]);
+  expect(
+    headings.every(
+      (heading, index) => heading <= (headings[index - 1] ?? 0) + 1
+    )
+  ).toBe(true);
+  expect(main).toContain(`>${productTerm} API</h2>`);
+  for (const href of [
+    "https://www.ratesapi.nz/docs/api-reference/cli",
+    "https://www.ratesapi.nz/docs/api-reference/ai-integration",
+    "https://www.ratesapi.nz/docs",
+    "https://github.com/simonbetton/ratesapi.nz",
+  ]) {
+    expect(html).toContain(`href="${href}"`);
+  }
 });
 
 describe("notFoundMarkdown", () => {

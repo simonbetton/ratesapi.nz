@@ -1,3 +1,4 @@
+import { productTerm } from "../components/rates-api-content";
 import type { KeyFacts } from "./key-facts";
 import type { ContentPage } from "./page-content";
 
@@ -76,6 +77,7 @@ function organization() {
     "@id": ids.organization,
     name: "Rates API",
     alternateName: "ratesapi.nz",
+    keywords: productTerm,
     url: home,
     description:
       "Rates API runs a free, open-source JSON API for New Zealand mortgage, personal loan, car loan and credit card interest rates.",
@@ -87,6 +89,11 @@ function organization() {
     },
     founder: { "@id": ids.publisher },
     sameAs: [repository],
+    address: {
+      "@type": "PostalAddress",
+      addressLocality: "Auckland",
+      addressCountry: "NZ",
+    },
     contactPoint: {
       "@type": "ContactPoint",
       contactType: "customer support",

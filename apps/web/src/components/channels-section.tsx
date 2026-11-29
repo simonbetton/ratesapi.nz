@@ -4,7 +4,7 @@ import { keyFactStats, keyFactsSummary } from "../lib/key-facts";
 import type { KeyFacts } from "../lib/key-facts";
 import { apiOrigin } from "../lib/site-urls";
 import { cn } from "../lib/utils";
-import { endpointCards } from "./rates-api-content";
+import { endpointCards, productTerm } from "./rates-api-content";
 
 export function ChannelsSection({ keyFacts }: { keyFacts: KeyFacts | null }) {
   return (
@@ -15,7 +15,7 @@ export function ChannelsSection({ keyFacts }: { keyFacts: KeyFacts | null }) {
     >
       <div className="section-intro">
         <p className="eyebrow">Four datasets. One integration.</p>
-        <h2 id="endpoints-title">The lending rates your product needs.</h2>
+        <h2 id="endpoints-title">{productTerm} API</h2>
         <p>
           Start with a category. Every family has endpoints for the latest data,
           a single provider, and historical snapshots.
