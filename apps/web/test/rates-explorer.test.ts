@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
-import { pickMonthlySnapshots, toRows } from "../src/lib/rates-data";
+import {
+  mortgageTerms,
+  pickMonthlySnapshots,
+  toRows,
+} from "../src/lib/rates-data";
 import type { ApiRates } from "../src/lib/rates-data";
 import {
   defaultFilters,
@@ -289,6 +293,11 @@ describe("rates explorer data", () => {
 });
 
 describe("rates explorer stats", () => {
+  const [sample] = rows;
+  if (!sample) {
+    throw new Error("Expected a mortgage row in the fixture");
+  }
+
   test("filters by term, search text, and specials", () => {
     const oneYear = filterRows(rows, defaultFilters("mortgage"));
     expect(oneYear.map((row) => row.rate)).toEqual([4.69, 5.59, 4.69]);
@@ -306,6 +315,40 @@ describe("rates explorer stats", () => {
       specialsOnly: true,
     });
     expect(specials.every((row) => row.product === "Special")).toBe(true);
+  });
+
+  test("finds special offers without including specialist lending tiers", () => {
+    const products = ["Special", "First Home Buyer Special", "Specialist"];
+    const offers = products.map((product) => ({
+      ...sample,
+      product,
+    }));
+    const filtered = filterRows(offers, {
+      ...defaultFilters("mortgage"),
+      specialsOnly: true,
+    });
+    expect(filtered.map((row) => row.product)).toEqual([
+      "Special",
+      "First Home Buyer Special",
+    ]);
+  });
+
+  test("can select negotiated and ranged terms without plotting them as fixed durations", () => {
+    const terms = ["By agreement", "Fixed for 3–18 months"] as const;
+    const offers = terms.map((term) => ({
+      ...sample,
+      term,
+      termInMonths: null,
+    }));
+    for (const offer of offers) {
+      expect(mortgageTerms).toContain(offer.term);
+      expect(
+        filterRows(offers, { ...defaultFilters("mortgage"), term: offer.term })
+      ).toEqual([offer]);
+    }
+    expect(termCurve(offers).every((point) => point.lowest === null)).toBe(
+      true
+    );
   });
 
   test("keeps only the Big 5 banks, as lenders and as card issuers", () => {

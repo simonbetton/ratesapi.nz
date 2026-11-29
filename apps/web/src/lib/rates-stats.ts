@@ -1,5 +1,5 @@
 import type { Category, HistorySnapshot, RateRow } from "./rates-data";
-import { mortgageTerms, termSortValue } from "./rates-data";
+import { mortgageCurveTerms, termSortValue } from "./rates-data";
 
 export interface RateFilters {
   query: string;
@@ -45,7 +45,7 @@ export function filterRows(rows: readonly RateRow[], filters: RateFilters) {
         `${row.provider} ${row.product}`.toLowerCase().includes(query)) &&
       (!filters.term || row.term === filters.term) &&
       (!filters.plan || row.plan === filters.plan) &&
-      (!filters.specialsOnly || /special/iu.test(row.product)) &&
+      (!filters.specialsOnly || /\bspecial\b/iu.test(row.product)) &&
       (!filters.balanceTransferOnly || hasValue(row.balanceTransferRate)) &&
       (!filters.bigFiveOnly || isBigFiveBank(row.providerId))
   );
@@ -171,7 +171,7 @@ export function providerRanking(rows: readonly RateRow[], limit: number) {
 
 /** Lowest and median rate for each mortgage term, floating first. */
 export function termCurve(rows: readonly RateRow[]) {
-  return mortgageTerms.map(({ term, short }) => {
+  return mortgageCurveTerms.map(({ term, short }) => {
     const rates = ratesOf(rows.filter((row) => row.term === term));
     return {
       term,

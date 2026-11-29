@@ -156,7 +156,13 @@ const mortgageTermOrder = [
   "5 years",
 ] as const;
 
-export const mortgageTerms = mortgageTermOrder.map((term) => ({
+export const mortgageTerms = [
+  ...mortgageTermOrder,
+  "By agreement",
+  "Fixed for 3–18 months",
+] as const;
+
+export const mortgageCurveTerms = mortgageTermOrder.map((term) => ({
   term,
   short: term === "Variable floating" ? "Float" : shortTerm(term),
 }));
