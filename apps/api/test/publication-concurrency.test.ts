@@ -1,10 +1,20 @@
 import { Database } from "bun:sqlite";
-import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { expect, setSystemTime, test } from "bun:test";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
-import { collectDirectDataset } from "../bin/direct/collect";
+import {
+  collectDirectDataset,
+  createSourceFetcher,
+} from "../bin/direct/collect";
 import { SourceUnavailableError } from "../bin/direct/failures";
-import { persistenceFor, publishDirectDataset } from "../bin/direct/run";
+import {
+  collectAll,
+  persistenceFor,
+  publishDirectDataset,
+} from "../bin/direct/run";
+import { directSources, institutions } from "../bin/direct/sources";
 import type { DirectSource, Institution } from "../bin/direct/types";
 import { loadFromD1, saveToD1 } from "../bin/utils";
 import type { D1SaveDeps } from "../bin/utils";
@@ -140,6 +150,83 @@ function persisted(db: Database) {
     publication: db.query("SELECT * FROM publication_state").all(),
   };
 }
+
+test("a batch cannot republish a cached rate over a newer observation", async () => {
+  const { db, io } = database();
+  const directory = mkdtempSync(path.join(tmpdir(), "ratesapi-batch-"));
+  const sources = directSources.filter(
+    (source) => source.institution === "paraloan"
+  );
+  const lenders = institutions.filter((lender) => lender.id === "paraloan");
+  const startedAt = new Date("2026-11-10T08:00:00Z");
+  let reads = 0;
+  const fetchPage = createSourceFetcher(async () => {
+    reads += 1;
+    const observed = new Response(
+      "Home loans are between 5% and 6%. Unsecured loans are 10%."
+    );
+    // A peer reads the changed disclosure while the batch holds its original response.
+    setSystemTime(new Date("2026-11-10T09:00:00Z"));
+    const peer = await collectDirectDataset(
+      "personal-loan-rates",
+      lenders,
+      sources,
+      async () => "Unsecured loans are 11%."
+    );
+    await publishDirectDataset(persistenceFor(peer, io));
+    setSystemTime(new Date("2026-11-10T10:00:00Z"));
+    return observed;
+  });
+  try {
+    setSystemTime(startedAt);
+    const [mortgages, personal, failed] = await collectAll(
+      path.join(directory, "coverage.json"),
+      ["mortgage-rates", "personal-loan-rates", "car-loan-rates"],
+      {
+        // Duplicate the last category's adapter to also exercise failure reports.
+        sources: [
+          ...sources,
+          ...sources.filter((source) => source.dataset === "car-loan-rates"),
+        ],
+        institutions: lenders,
+        createTransport: () => ({
+          fetchPage,
+          retryFetchPage: fetchPage,
+          attempts: [],
+          close: async () => {},
+        }),
+      }
+    );
+    const before = persisted(db);
+    expect(before.publication).toMatchObject([
+      {
+        data_type: "personal-loan-rates",
+        collected_at: "2026-11-10T09:00:00.000Z",
+      },
+    ]);
+    expect(reads).toBe(1);
+    expect(mortgages?.model?.type).toBe("MortgageRates");
+    if (!personal) {
+      throw new Error("Missing personal-loan collection");
+    }
+    expect(personal.model).toMatchObject({
+      data: [{ products: [{ rates: [{ rate: 10 }] }] }],
+    });
+    await expect(
+      publishDirectDataset(persistenceFor(personal, io))
+    ).rejects.toThrow(/newer/u);
+    expect(persisted(db)).toEqual(before);
+    expect(personal.checkedAt).toBe(startedAt.toISOString());
+    expect(failed?.blockers).toContain(
+      "Duplicate source IDs for car-loan-rates"
+    );
+    expect(failed?.checkedAt).toBe(startedAt.toISOString());
+  } finally {
+    setSystemTime();
+    db.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
 
 test("a legacy database can save changed data without claiming complete-check freshness", async () => {
   const { db, io } = database();
