@@ -78,7 +78,7 @@ const referenceHeader = `<header class="reference-header">
     </header>`;
 
 // Crawlers and readers without JavaScript get this summary. Scalar renders
-// the full reference from /openapi/json in the browser.
+// the full reference from /openapi.json in the browser.
 const noscriptSummary = `<noscript>
       <main style="max-width: 48rem; margin: 0 auto; padding: 2rem 1rem; font-family: system-ui, sans-serif; line-height: 1.5">
         <h1>NZ Interest Rates API Reference (OpenAPI)</h1>
@@ -123,7 +123,7 @@ function buildOpenApiPage(): string {
       version: openApiDocumentation.info.version,
     },
     {
-      url: "openapi/json",
+      url: "/openapi.json",
       version: scalarBundle.version,
       cdn: scalarBundleUrl,
       _integration: "elysiajs",

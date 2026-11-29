@@ -2095,8 +2095,8 @@ describe("JSON error responses", () => {
   });
 });
 
-async function openApiHtml(origin = "http://localhost") {
-  const response = await requestWithEnv(createEnv, "/openapi", origin);
+async function openApiHtml(origin = "http://localhost", path = "/openapi") {
+  const response = await requestWithEnv(createEnv, path, origin);
 
   expect(response.status).toBe(200);
   expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");
@@ -2216,18 +2216,32 @@ describe("OpenAPI page", () => {
     expect(html.match(/<script src=/gu)).toHaveLength(1);
   });
 
-  test("keeps the Scalar configuration and the Elysia theme", async () => {
-    const html = await openApiHtml();
-    const $ = load(html);
-    const configuration = $("#api-reference").attr("data-configuration");
+  test.each(["/openapi", "/openapi/"])(
+    "loads the Scalar document and Elysia theme from %s",
+    async (path) => {
+      const pageUrl = new URL(path, "http://localhost");
+      const html = await openApiHtml(pageUrl.origin, pageUrl.pathname);
+      const $ = load(html);
+      const configuration = $("#api-reference").attr("data-configuration");
 
-    expect(JSON.parse(configuration ?? "{}")).toMatchObject({
-      url: "openapi/json",
-      _integration: "elysiajs",
-    });
-    expect(html).toContain("--scalar-color-accent");
-    expect(html).toContain(".section-flare");
-  });
+      const config = requireRecord(JSON.parse(configuration ?? "{}"));
+      const specUrl = new URL(String(config.url), pageUrl);
+      const spec = await requestWithEnv(
+        createEnv,
+        specUrl.pathname,
+        specUrl.origin
+      );
+      expect(spec.status).toBe(200);
+      expect(await jsonBody(spec)).toMatchObject({
+        info: { title: "Rates API" },
+        openapi: "3.1.0",
+      });
+      expect(specUrl.href).toBe("http://localhost/openapi.json");
+      expect(config._integration).toBe("elysiajs");
+      expect(html).toContain("--scalar-color-accent");
+      expect(html).toContain(".section-flare");
+    }
+  );
 
   test("builds the same page for every host", async () => {
     expect(await openApiHtml("https://www.ratesapi.nz")).toBe(

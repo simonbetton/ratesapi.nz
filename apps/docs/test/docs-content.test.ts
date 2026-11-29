@@ -70,6 +70,7 @@ describe("docs MDX content", () => {
     expect(aiIntegration).toContain('title: "AI Integration"');
     expect(aiIntegration).toContain("POST /api/v1/mcp");
     expect(aiIntegration).toContain("[`/openapi.json`](/openapi.json)");
+    expect(aiIntegration).toContain("| Search API | `/docs/api/search` |");
     expect(aiIntegration).toContain("`Accept: text/markdown`");
     expect(aiIntegration).toContain("/llms.txt");
     expect(concepts).toContain('title: "Core Concepts"');
