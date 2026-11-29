@@ -29,8 +29,11 @@ const responseNotes: Record<RequestState["status"], ReactNode> = {
   loading: "Fetching the selected mortgage term from ratesapi.nz.",
   success: (
     <>
-      Check <code>lastUpdated</code> for data freshness; <code>timestamp</code>{" "}
-      is the request time.
+      <code>lastUpdated</code> is the snapshot time. It can stay the same after
+      unchanged or partial collections. <code>timestamp</code> shows when the
+      API generated this response. For the last complete check, see{" "}
+      <code>lastChecked</code> in the{" "}
+      <a href={apiLinks.health}>health endpoint</a>.
     </>
   ),
   error: "No live data loaded. You can retry using Run request.",

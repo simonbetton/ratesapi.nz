@@ -87,9 +87,13 @@ export const integrationNotes: { question: string; answer: Inline[] }[] = [
   {
     question: "Where do the rates come from?",
     answer: [
-      "Direct collections use institution websites and include a sourceUrl. Collection is scheduled every four hours, and freshness varies by dataset. Check ",
+      "Direct collections use institution websites and include a sourceUrl. Collection is scheduled every four hours. For each dataset, the ",
+      { text: "health endpoint", href: apiLinks.health },
+      " reports ",
+      { code: "lastChecked" },
+      ", the time of its last complete check. In rate responses, ",
       { code: "lastUpdated" },
-      " and confirm rates and eligibility with the provider before relying on an offer. ",
+      " can stay the same after unchanged or partial collections. Confirm rates and eligibility with the provider before relying on an offer. ",
       {
         text: "Read about the data source and its limits.",
         href: apiLinks.aboutData,
