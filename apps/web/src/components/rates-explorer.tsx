@@ -28,6 +28,7 @@ import {
   formatAdvertisedRate,
   formatRate,
   hasValue,
+  historyPointLabel,
   historySeries,
   lowestKeys,
   providerRanking,
@@ -44,12 +45,6 @@ const updatedFormat = new Intl.DateTimeFormat("en-NZ", {
   dateStyle: "medium",
   timeStyle: "short",
   timeZone: "Pacific/Auckland",
-});
-const dayFormat = new Intl.DateTimeFormat("en-NZ", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
 });
 const monthFormat = new Intl.DateTimeFormat("en-NZ", {
   month: "short",
@@ -519,9 +514,8 @@ function historyTerm(category: Category, filters: RateFilters) {
 
 function historySubtitle(category: Category, filters: RateFilters) {
   const term = historyTerm(category, filters);
-  return term
-    ? `Lowest and median ${term} rate, one stored snapshot a month`
-    : "Lowest and median rate, one stored snapshot a month";
+  const rates = term ? `${term} rates` : "rates";
+  return `Lowest and median ${rates}, sampled monthly from the latest snapshot on or before each date`;
 }
 
 function HistoryCard({
@@ -554,14 +548,15 @@ function HistoryCard({
     );
   }
 
-  const points = historySeries(result.value, { ...filters, term });
+  const { snapshots, storedDays } = result.value;
+  const points = historySeries(snapshots, { ...filters, term });
   if (points.length < 2) {
     return (
       <ChartCard subtitle={subtitle} title="12-month history">
         <p className="chart-empty">
-          This dataset has{" "}
-          {points.length === 1 ? "one snapshot" : "no snapshots"} so far.
-          History appears once the API has stored more.
+          This dataset has {storedDays} stored{" "}
+          {storedDays === 1 ? "day" : "days"}. The chart needs at least two
+          monthly samples.
         </p>
       </ChartCard>
     );
@@ -571,7 +566,7 @@ function HistoryCard({
   return (
     <ChartCard subtitle={subtitle} title="12-month history">
       <LineChart
-        labels={dates.map((date) => dayFormat.format(date))}
+        labels={points.map(historyPointLabel)}
         minTickSpacing={76}
         positions={dates.map((date) => date.getTime())}
         series={[

@@ -80,8 +80,16 @@ export interface RatesSnapshot {
 }
 
 export interface HistorySnapshot {
+  /** Monthly sample date. A previous stored snapshot may supply its rates. */
   date: string;
+  snapshotDate: string;
   rows: RateRow[];
+}
+
+interface RateHistory {
+  snapshots: HistorySnapshot[];
+  /** Total stored dates in the dataset's history index. */
+  storedDays: number;
 }
 
 export type Loaded<T> =
@@ -297,7 +305,7 @@ function isTimeSeries(value: unknown): value is TimeSeriesPayload {
 async function fetchSnapshot(
   category: Category,
   date: string
-): Promise<(HistorySnapshot & { availableDates: string[] }) | null> {
+): Promise<HistorySnapshot | null> {
   const info = categoryInfo(category);
   const result = await fetchJson(
     apiUrl(`${info.path}/time-series?date=${date}`)
@@ -311,8 +319,8 @@ async function fetchSnapshot(
   }
   return {
     date,
+    snapshotDate: date,
     rows: toRows(category, payload),
-    availableDates: result.value.availableDates,
   };
 }
 
@@ -350,9 +358,7 @@ const historyMonths = 12;
 
 // Samples monthly single-date snapshots instead of one long range request:
 // each is a small, cheap read, while long ranges decode every stored day.
-async function fetchHistory(
-  category: Category
-): Promise<Loaded<HistorySnapshot[]>> {
+async function fetchHistory(category: Category): Promise<Loaded<RateHistory>> {
   // A snapshot is keyed by its persistence day. Partial collections retain the
   // older model lastUpdated, and a collection can finish across UTC midnight.
   const index = await fetchJson(
@@ -363,7 +369,7 @@ async function fetchHistory(
   }
   const latestDate = index.value.availableDates.toSorted().at(-1);
   if (!latestDate) {
-    return { status: "success", value: [] };
+    return { status: "success", value: { snapshots: [], storedDays: 0 } };
   }
   const latest = await fetchSnapshot(category, latestDate);
   if (!latest) {
@@ -395,16 +401,19 @@ async function fetchHistory(
   for (const { date, snapshot } of picks) {
     const rows = rowsBySnapshot.get(snapshot);
     if (rows) {
-      snapshots.push({ date, rows });
+      snapshots.push({ date, snapshotDate: snapshot, rows });
     }
   }
-  snapshots.push({ date: latestDate, rows: latest.rows });
-  return { status: "success", value: snapshots };
+  snapshots.push(latest);
+  return {
+    status: "success",
+    value: { snapshots, storedDays: index.value.availableDates.length },
+  };
 }
 
 // Promises are cached so React's `use()` sees a stable promise per request.
 const latestCache = new Map<Category, Promise<Loaded<RatesSnapshot>>>();
-const historyCache = new Map<string, Promise<Loaded<HistorySnapshot[]>>>();
+const historyCache = new Map<string, Promise<Loaded<RateHistory>>>();
 
 export function loadLatest(category: Category) {
   let promise = latestCache.get(category);
