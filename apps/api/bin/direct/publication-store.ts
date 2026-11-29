@@ -11,6 +11,12 @@ import {
 } from "../utils";
 import type { D1SaveDeps } from "../utils";
 import { schemas } from "./collect";
+import { openRemoteD1Query } from "./d1-query";
+import type { RemoteQueryOptions } from "./d1-query";
+
+export interface PublicationDependencies extends D1SaveDeps {
+  remote?: RemoteQueryOptions;
+}
 
 /** A revision covers data AND complete-check freshness, including unchanged checks. */
 const publicationSchema = `CREATE TABLE IF NOT EXISTS publication_state (
@@ -27,29 +33,40 @@ const publicationSchema = `CREATE TABLE IF NOT EXISTS publication_state (
 export function createPublicationStore(
   dataset: DataType,
   checkedAt: string,
-  deps: D1SaveDeps = {}
+  deps: PublicationDependencies = {}
 ) {
   const collectedAt = new Date(checkedAt).toISOString();
   const target = deps.target === undefined ? getD1Target() : deps.target;
-  const run = deps.run ?? runWranglerD1;
+  let remoteQuery: ReturnType<typeof openRemoteD1Query> | undefined;
   let baseline: { revision: string | null } | undefined;
 
-  function execute(sql: string, json = false) {
+  async function execute(statements: string[], json = false) {
     if (!target) {
       throw new Error("Cannot publish without a configured D1 target");
     }
-    return run(target, sql, { json });
+    if (target.flags.includes("--remote")) {
+      if (target.flags.includes("--local")) {
+        throw new Error(
+          "D1 publication cannot target both local and remote databases"
+        );
+      }
+      remoteQuery ??= openRemoteD1Query(target, deps.remote);
+      return (await remoteQuery)(statements);
+    }
+    const output = (deps.run ?? runWranglerD1)(target, statements.join("; "), {
+      json,
+    });
+    return json ? extractWranglerRows(output, true) : [];
   }
 
-  function read(): SupportedModels | null {
+  async function read(): Promise<SupportedModels | null> {
     // Safe for existing deployments too: this additive table needs no optional
     // last_checked migration, and CREATE IF NOT EXISTS tolerates competing runs.
-    execute(publicationSchema);
-    const [row] = extractWranglerRows(
-      execute(
+    await execute([publicationSchema]);
+    const [row] = await execute(
+      [
         `SELECT l.data, p.revision FROM (SELECT '${dataset}' AS data_type) AS d LEFT JOIN latest_data AS l ON l.data_type=d.data_type LEFT JOIN publication_state AS p ON p.data_type=d.data_type`,
-        true
-      ),
+      ],
       true
     );
     if (!row || !(row.revision === null || typeof row.revision === "string")) {
@@ -63,7 +80,7 @@ export function createPublicationStore(
     return model;
   }
 
-  function commit(model: SupportedModels | null, complete: boolean) {
+  async function commit(model: SupportedModels | null, complete: boolean) {
     if (!baseline) {
       throw new Error("Read the publication baseline before writing");
     }
@@ -109,7 +126,7 @@ export function createPublicationStore(
       );
     }
     try {
-      execute(statements.join("; "));
+      await execute(statements);
     } catch (error) {
       if (!legacyLatest || !complete || !isMissingLastCheckedError(error)) {
         throw error;
@@ -119,15 +136,11 @@ export function createPublicationStore(
       console.warn(
         "latest_data has no last_checked column; run bun run db:migrate"
       );
-      execute([...statements.slice(0, -1), legacyLatest].join("; "));
+      await execute([...statements.slice(0, -1), legacyLatest]);
     }
-    // Use a separate JSON query for both command and file execution. A later
-    // writer racing this acknowledgement yields a safe reported conflict.
-    const [saved] = extractWranglerRows(
-      execute(
-        `SELECT revision FROM publication_state WHERE data_type='${dataset}'`,
-        true
-      ),
+    // A later writer racing this acknowledgement yields a safe reported conflict.
+    const [saved] = await execute(
+      [`SELECT revision FROM publication_state WHERE data_type='${dataset}'`],
       true
     );
     if (saved?.revision !== revision) {
