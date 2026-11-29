@@ -1218,6 +1218,52 @@ describe("document and expanded-source safeguards", () => {
     expect(result.sources[0]?.urls).not.toContain(original);
   });
 
+  test("Bank of China keeps rates and conditions with their labelled products after rows move", () => {
+    const adapter = source("bank-of-china-mortgage");
+    const url = adapter.discover?.(pages)[0] ?? "";
+    const $ = load(pages.get(url) ?? "");
+    const standard = $("tr").has("th:contains('Standard Interest Rate')");
+    const special = $("tr").has("th:contains('Special Interest Rate')");
+    expect(standard).toHaveLength(1);
+    expect(special).toHaveLength(1);
+    standard.before(special);
+    const rates = adapter.parse(new Map([...pages, [url, $.html()]]));
+    expect(rates).toEqual(adapter.parse(pages));
+    expect(rates.filter((rate) => rate.termInMonths === 12)).toMatchObject([
+      {
+        product: "Standard",
+        rate: 5.68,
+        condition:
+          "Bank of China lending criteria, minimum loan amounts and fees apply.",
+      },
+      {
+        product: "Special",
+        rate: 4.68,
+        condition:
+          "Minimum 20% equity and $500,000 lending; subject to credit assessment.",
+      },
+    ]);
+  });
+
+  test.each([
+    "Standard Interest Rate (% p.a.)",
+    "",
+    "New Special Interest Rate (% p.a.) *",
+  ])(
+    "Bank of China rejects a duplicate, missing or unknown product label %j",
+    (label) => {
+      const adapter = source("bank-of-china-mortgage");
+      const url = adapter.discover?.(pages)[0] ?? "";
+      const $ = load(pages.get(url) ?? "");
+      const special = $("th:contains('Special Interest Rate')");
+      expect(special).toHaveLength(1);
+      special.text(label);
+      expect(() =>
+        adapter.parse(new Map([...pages, [url, $.html()]]))
+      ).toThrow();
+    }
+  );
+
   test("PDF loan ranges retain both endpoints and do not turn fixed term ranges into floating loans", () => {
     expect(source("basecorp-mortgage").parse(pages)[0]).toMatchObject({
       rate: 7.5,
