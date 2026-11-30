@@ -430,7 +430,10 @@ test.describe("real Chromium transport", () => {
       );
       try {
         const body = await transport.fetchPage(url);
-        expect(source.parse(new Map([[sourceUrl, body]]))).toMatchObject([
+        const captureDate = new Date("2026-10-05T00:00:00Z");
+        expect(
+          source.parse(new Map([[sourceUrl, body]]), captureDate)
+        ).toMatchObject([
           {
             product: "Personal Loan",
             rate: 8.25,
@@ -449,9 +452,9 @@ test.describe("real Chromium transport", () => {
           /until \d{1,2} [A-Za-z]+ \d{4}/u,
           "until 1 January 2020"
         );
-        expect(() => source.parse(new Map([[sourceUrl, expired]]))).toThrow(
-          "promotion has expired"
-        );
+        expect(() =>
+          source.parse(new Map([[sourceUrl, expired]]), captureDate)
+        ).toThrow("promotion has expired");
       } finally {
         await transport.close();
         await fixture.close();

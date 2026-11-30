@@ -20,6 +20,7 @@ import { MortgageRates } from "../src/models/mortgage-rates";
 import responses from "./fixtures/direct/responses.json";
 
 const pages = new Map(Object.entries(responses));
+const captureDate = new Date("2026-10-05T00:00:00Z");
 
 function source(id: string): DirectSource {
   const found = directSources.find((item) => item.id === id);
@@ -188,10 +189,59 @@ describe("direct source parsers", () => {
     ).toThrow();
   });
 
+  for (const dataset of ["personal-loan-rates", "car-loan-rates"] as const) {
+    test.each([
+      ["14 January 2027", "2027-01-14T10:59:59.999Z", "ok"],
+      ["14 JANUARY 2027", "2027-01-14T10:59:59.999Z", "ok"],
+      ["14 January 2027", "2027-01-14T11:00:00Z", "failed"],
+      ["14 July 2027", "2027-07-14T11:59:59.999Z", "ok"],
+      ["14 July 2027", "2027-07-14T12:00:00Z", "failed"],
+      ["31 February 2027", "2027-01-01T00:00:00Z", "failed"],
+      ["14 Smarch 2027", "2027-01-01T00:00:00Z", "failed"],
+    ] as const)(
+      `Finance Now ${dataset} expiry %s at %s gives %s`,
+      async (expiry, observedAt, status) => {
+        const adapter = source(`finance-now-${dataset}`);
+        const result = await collectDirectDataset(
+          dataset,
+          institutions.filter((item) => item.id === "finance-now"),
+          [adapter],
+          async (url) => {
+            const html = await fixtureFetch(url);
+            return html.replace("until 14 January 2027", `until ${expiry}`);
+          },
+          captureDate,
+          { observationClock: () => new Date(observedAt) }
+        );
+        expect(result.sources[0]?.status).toBe(status);
+        expect(result.publishable !== null).toBe(status === "ok");
+      }
+    );
+  }
+
+  test("Finance Now rechecks the current Auckland day when parsing after midnight", async () => {
+    const started = new Date("2027-01-14T10:59:59.999Z");
+    let observed = started;
+    const result = await collectDirectDataset(
+      "car-loan-rates",
+      institutions.filter((item) => item.id === "finance-now"),
+      [source("finance-now-car-loan-rates")],
+      (url) => {
+        observed = new Date("2027-01-14T11:00:00Z");
+        return fixtureFetch(url);
+      },
+      started,
+      { observationClock: () => observed }
+    );
+    expect(result.checkedAt).toBe(started.toISOString());
+    expect(result.sources[0]?.error).toContain("promotion has expired");
+    expect(result.publishable).toBeNull();
+  });
+
   test.each(directSources)(
     "$id reads captured first-party content and rejects an empty page",
     (adapter) => {
-      const rates = adapter.parse(pages);
+      const rates = adapter.parse(pages, captureDate);
       expect(rates.length).toBeGreaterThan(0);
       expect(
         rates.every(
@@ -209,7 +259,8 @@ describe("direct source parsers", () => {
               url,
               "<html>Temporarily unavailable</html>",
             ])
-          )
+          ),
+          captureDate
         )
       ).toThrow();
     }
@@ -694,7 +745,9 @@ describe("complete dataset publication", () => {
         },
       ],
       directSources,
-      fixtureFetch
+      fixtureFetch,
+      captureDate,
+      { observationClock: () => captureDate }
     );
     expect(result.sources.every((item) => item.status === "ok")).toBe(true);
     expect(result.preview?.data.length).toBeGreaterThan(0);
@@ -1058,7 +1111,9 @@ describe("document and expanded-source safeguards", () => {
       dataset,
       institutions,
       directSources,
-      fixtureFetch
+      fixtureFetch,
+      captureDate,
+      { observationClock: () => captureDate }
     );
     expect(result.blockers).toEqual([]);
     expect(result.model).not.toBeNull();

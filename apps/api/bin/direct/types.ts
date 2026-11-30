@@ -32,7 +32,10 @@ export interface DirectSource {
   discoveredBrowser?: BrowserReadiness;
   /** Reviewed institution-controlled document/CDN origins, in addition to urls' origins. */
   documentOrigins?: string[];
-  parse: (pages: ReadonlyMap<string, string>) => Observation[];
+  parse: (
+    pages: ReadonlyMap<string, string>,
+    observedAt?: Date
+  ) => Observation[];
 }
 
 export type BrowserReadiness = {
