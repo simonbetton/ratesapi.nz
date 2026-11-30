@@ -262,14 +262,23 @@ export async function scrapeAllDirect(reportPath: string): Promise<void> {
   await publishDirectBatch(results.map((result) => persistenceFor(result)));
 }
 
-async function collectAll(
+const collectionDependencies = {
+  sources: directSources,
+  institutions,
+  createTransport: createRecoverableCollectionTransport,
+};
+
+export async function collectAll(
   reportPath: string,
-  datasets = Object.keys(schemas) as DataType[]
+  datasets = Object.keys(schemas) as DataType[],
+  deps = collectionDependencies
 ): Promise<CollectionResult[]> {
-  const sources = directSources.filter((source) =>
+  const sources = deps.sources.filter((source) =>
     datasets.includes(source.dataset)
   );
-  const transport = createRecoverableCollectionTransport(sources);
+  // A later category can reuse a response fetched at the start of this batch.
+  const startedAt = new Date();
+  const transport = deps.createTransport(sources);
   const { fetchPage } = transport;
   const results: CollectionResult[] = [];
   try {
@@ -278,14 +287,14 @@ async function collectAll(
       // oxlint-disable-next-line no-await-in-loop
       const result = await collectDirectDataset(
         dataset,
-        institutions,
+        deps.institutions,
         sources,
         fetchPage,
-        undefined,
+        startedAt,
         { retryFetchPage: transport.retryFetchPage }
       ).catch((error: unknown): CollectionResult => ({
         dataset,
-        checkedAt: new Date().toISOString(),
+        checkedAt: startedAt.toISOString(),
         sources: [],
         blockers: [error instanceof Error ? error.message : String(error)],
         model: null,
