@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 
 import { load } from "cheerio";
 
@@ -249,6 +249,25 @@ describe("v1 API contract", () => {
 
       expect(response.status).toBe(200);
       expect(parseSchema(schema, await jsonBody(response)).type).toBe(type);
+    });
+
+    test(`rejects a reversed ${type} date range before querying D1`, async () => {
+      const env = createBrokenDatabaseEnv();
+      const prepare = spyOn(env.RATESAPI_DB, "prepare");
+      const response = await requestWithEnv(
+        () => env,
+        `${path}/time-series?startDate=2026-04-30&endDate=2026-04-01`,
+        "http://localhost"
+      );
+
+      expect(response.status).toBe(400);
+      const error = parseSchema(
+        InvalidTimeSeriesRequestError,
+        await jsonBody(response)
+      );
+      expect(error.message).toBe("Start date cannot be after end date");
+      expect(error.hint).toBe("Send a startDate that is on or before endDate.");
+      expect(prepare).not.toHaveBeenCalled();
     });
   }
 

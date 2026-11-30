@@ -66,6 +66,11 @@ export async function getEntityTimeSeries<
 >(
   options: EntityTimeSeriesOptions<T, ResponseType>
 ): Promise<EntityTimeSeriesResult<T, ResponseType>> {
+  const { startDate, endDate } = options;
+  if (startDate && endDate && startDate > endDate) {
+    return errorResult<T, ResponseType>(timeSeriesErrors.startAfterEnd());
+  }
+
   const availableDates = await getAvailableDates(options.dataType, options.db);
 
   if (availableDates.length === 0) {
@@ -82,12 +87,12 @@ export async function getEntityTimeSeries<
     );
   }
 
-  if (options.startDate && options.endDate) {
+  if (startDate && endDate) {
     return getDateRangeTimeSeries<T, ResponseType>(
       options,
       availableDates,
-      options.startDate,
-      options.endDate
+      startDate,
+      endDate
     );
   }
 
@@ -151,10 +156,6 @@ async function getDateRangeTimeSeries<
   startDate: string,
   endDate: string
 ): Promise<EntityTimeSeriesResult<T, ResponseType>> {
-  if (startDate > endDate) {
-    return errorResult<T, ResponseType>(timeSeriesErrors.startAfterEnd());
-  }
-
   const { timeSeries, hasSnapshots } = await loadTimeSeriesData(
     options.dataType,
     startDate,

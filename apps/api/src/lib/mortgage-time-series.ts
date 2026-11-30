@@ -47,6 +47,11 @@ export type MortgageTimeSeriesResult =
 export async function getMortgageTimeSeries(
   options: MortgageTimeSeriesOptions
 ): Promise<MortgageTimeSeriesResult> {
+  const { startDate, endDate } = options;
+  if (startDate && endDate && startDate > endDate) {
+    return errorResult(timeSeriesErrors.startAfterEnd());
+  }
+
   const availableDates = await getAvailableDates("mortgage-rates", options.db);
 
   if (availableDates.length === 0) {
@@ -57,13 +62,8 @@ export async function getMortgageTimeSeries(
     return getSingleDateTimeSeries(options, availableDates, options.date);
   }
 
-  if (options.startDate && options.endDate) {
-    return getDateRangeTimeSeries(
-      options,
-      availableDates,
-      options.startDate,
-      options.endDate
-    );
+  if (startDate && endDate) {
+    return getDateRangeTimeSeries(options, availableDates, startDate, endDate);
   }
 
   return successResult({}, availableDates, {
@@ -103,10 +103,6 @@ async function getDateRangeTimeSeries(
   startDate: string,
   endDate: string
 ): Promise<MortgageTimeSeriesResult> {
-  if (startDate > endDate) {
-    return errorResult(timeSeriesErrors.startAfterEnd());
-  }
-
   const { timeSeries, hasSnapshots } = await loadTimeSeriesData(
     "mortgage-rates",
     startDate,
