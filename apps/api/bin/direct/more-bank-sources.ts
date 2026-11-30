@@ -276,26 +276,35 @@ export const moreBankSources: DirectSource[] = [
         "Plus Home Loan",
         "Plus Offset Home Loan",
       ];
-      return requireCount(rows.slice(1), 4).flatMap((row, index) =>
-        requireCount(row, 9)
+      const productRows = requireCount(rows.slice(1), products.length);
+      return products.flatMap((product) => {
+        const label = new RegExp(
+          `^${product} Interest Rate \\(%\\s*p\\.a\\.\\)\\s*\\*?$`,
+          "u"
+        );
+        const row = productRows.find(([name]) => label.test(name ?? ""));
+        if (!row) {
+          throw new Error(`Missing Bank of China mortgage row for ${product}`);
+        }
+        return requireCount(row, 9)
           .slice(1)
           .flatMap((value, i) =>
             value === "n/a"
               ? []
               : [
                   {
-                    product: products[index] ?? "",
+                    product,
                     rate: percentage(value),
                     termInMonths: terms[i],
                     sourceUrl,
                     condition:
-                      index === 1
+                      product === "Special"
                         ? "Minimum 20% equity and $500,000 lending; subject to credit assessment."
                         : "Bank of China lending criteria, minimum loan amounts and fees apply.",
                   },
                 ]
-          )
-      );
+          );
+      });
     },
   },
 ];
