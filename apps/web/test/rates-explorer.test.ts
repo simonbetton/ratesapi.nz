@@ -6,6 +6,7 @@ import {
   defaultFilters,
   filterRows,
   formatAdvertisedRate,
+  historyPointLabel,
   historySeries,
   lowestKeys,
   providerRanking,
@@ -416,17 +417,26 @@ describe("rates explorer stats", () => {
       [
         {
           date: "2026-08-25",
+          snapshotDate: "2026-08-21",
           rows: rows.map((row) => ({ ...row, rate: (row.rate ?? 0) + 1 })),
         },
-        { date: "2026-09-25", rows },
+        { date: "2026-10-25", snapshotDate: "2026-10-25", rows },
       ],
       defaultFilters("mortgage")
     );
     expect(points.map((point) => point.date)).toEqual([
       "2026-08-25",
-      "2026-09-25",
+      "2026-10-25",
     ]);
     expect(points[0]?.lowest).toBeCloseTo(5.69);
+    expect(points.map((point) => point.snapshotDate)).toEqual([
+      "2026-08-21",
+      "2026-10-25",
+    ]);
+    expect(points.map(historyPointLabel)).toEqual([
+      "25 Aug 2026 (snapshot from 21 Aug 2026)",
+      "25 Oct 2026",
+    ]);
     expect(points[0]?.median).toBeCloseTo(5.69);
     expect(points[1]).toMatchObject({ lowest: 4.69, median: 4.69 });
   });

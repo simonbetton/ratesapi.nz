@@ -187,14 +187,33 @@ export function historySeries(
   snapshots: readonly HistorySnapshot[],
   filters: RateFilters
 ) {
-  return snapshots.map(({ date, rows }) => {
+  return snapshots.map(({ date, snapshotDate, rows }) => {
     const rates = ratesOf(filterRows(rows, filters));
     return {
       date,
+      snapshotDate,
       lowest: rates.length > 0 ? Math.min(...rates) : null,
       median: median(rates),
     };
   });
+}
+
+const historyDay = new Intl.DateTimeFormat("en-NZ", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+export function historyPointLabel({
+  date,
+  snapshotDate,
+}: Pick<HistorySnapshot, "date" | "snapshotDate">) {
+  const sample = historyDay.format(new Date(date));
+  if (snapshotDate === date) {
+    return sample;
+  }
+  return `${sample} (snapshot from ${historyDay.format(new Date(snapshotDate))})`;
 }
 
 export function formatRate(value: number) {

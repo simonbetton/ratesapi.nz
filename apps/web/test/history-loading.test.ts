@@ -41,12 +41,12 @@ afterEach(() => {
   forgetCategory("car-loan");
 });
 
-function respond(url: string | URL | Request) {
+function respond(url: string | URL | Request, availableDates = dates) {
   const date = new URL(String(url)).searchParams.get("date");
   return Response.json({
-    availableDates: dates,
+    availableDates,
     timeSeries:
-      date && dates.includes(date)
+      date && availableDates.includes(date)
         ? { [date]: snapshot(date === "2026-11-10" ? 6 : 5) }
         : {},
   });
@@ -61,8 +61,47 @@ test("history discovers the newest persisted day instead of treating lastUpdated
   if (result.status !== "success") {
     throw new Error(result.message);
   }
-  expect(result.value.at(-1)?.date).toBe("2026-11-10");
-  expect(result.value.at(-1)?.rows[0]?.rate).toBe(6);
+  expect(result.value.snapshots.at(-1)?.date).toBe("2026-11-10");
+  expect(result.value.snapshots.at(-1)?.rows[0]?.rate).toBe(6);
+});
+
+test("monthly samples retain the two stored dates and request each snapshot once", async () => {
+  const storedDates = ["2025-11-10", "2026-11-10"];
+  fetchSpy = spyOn(network, "fetch").mockImplementation(async (url) =>
+    respond(url, storedDates)
+  );
+  const history = await loadHistory("mortgage", "2026-11-10");
+  if (history.status !== "success") {
+    throw new Error(history.message);
+  }
+  const { snapshots, storedDays } = history.value;
+  expect(storedDays).toBe(2);
+  expect(snapshots).toHaveLength(13);
+  expect(snapshots[0]).toMatchObject({
+    date: "2025-11-10",
+    snapshotDate: "2025-11-10",
+  });
+  expect(snapshots[1]).toMatchObject({
+    date: "2025-12-10",
+    snapshotDate: "2025-11-10",
+  });
+  expect(snapshots.at(-1)).toMatchObject({
+    date: "2026-11-10",
+    snapshotDate: "2026-11-10",
+  });
+  expect(fetchSpy).toHaveBeenCalledTimes(3);
+});
+
+test("counts all stored days when only one monthly sample is available", async () => {
+  fetchSpy = spyOn(network, "fetch").mockImplementation(async (url) =>
+    respond(url, ["2026-11-09", "2026-11-10"])
+  );
+  const history = await loadHistory("mortgage", "2026-11-10");
+  if (history.status !== "success") {
+    throw new Error(history.message);
+  }
+  expect(history.value.storedDays).toBe(2);
+  expect(history.value.snapshots).toHaveLength(1);
 });
 
 test("a failed monthly request cannot turn into a successful chart with silently missing points", async () => {
