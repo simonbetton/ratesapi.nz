@@ -685,6 +685,7 @@ function buildModel(
           rates: productRates,
         };
       });
+      assertUnique(products);
       return {
         id: `institution:${institution.id}`,
         name: institution.name,
