@@ -1789,18 +1789,52 @@ describe("health data freshness", () => {
     });
   });
 
-  test("falls back to the old query when the database has no last_checked column", async () => {
-    const body = await requestHealth("missing-column");
+  const missingColumn =
+    "no such column: last_checked at offset 32: SQLITE_ERROR";
+  for (const [kind, error] of [
+    ["direct", new Error(`D1_ERROR: ${missingColumn}`)],
+    ["wrapped", new Error("D1_ERROR", { cause: new Error(missingColumn) })],
+    [
+      "string cause",
+      new Error("D1_ERROR", { cause: "no such column: last_checked" }),
+    ],
+  ] as const) {
+    test(`falls back on a ${kind} report of a missing last_checked column`, async () => {
+      const body = await requestHealth(error);
 
-    expect(body.status).toBe("ok");
-    expect(body.dataSets).toHaveLength(4);
-    expect(body.dataSets).toContainEqual({
-      dataType: "mortgage-rates",
-      lastUpdated: "2026-04-30 00:00:00",
-      lastChecked: null,
-      stale: null,
+      expect(body.status).toBe("ok");
+      expect(body.dataSets).toHaveLength(4);
+      expect(body.dataSets).toContainEqual({
+        dataType: "mortgage-rates",
+        lastUpdated: "2026-04-30 00:00:00",
+        lastChecked: null,
+        stale: null,
+      });
     });
-  });
+  }
+
+  for (const detail of [
+    "database timeout",
+    "no such column: last_checked_backup",
+  ]) {
+    test(`returns an error without a legacy query for ${detail}`, async () => {
+      const { getEnv, getCallCount } = createSpyEnv(
+        new Error("D1_ERROR", { cause: new Error(detail) })
+      );
+      const response = await requestWithEnv(
+        getEnv,
+        "/api/v1/health",
+        "http://localhost"
+      );
+
+      expect(response.status).toBe(500);
+      expect(await jsonBody(response)).toMatchObject({
+        status: "error",
+        message: "Unable to read data freshness",
+      });
+      expect(getCallCount()).toBe(1);
+    });
+  }
 
   test("still returns the error response when the database cannot be read", async () => {
     const failingDb: Environment["RATESAPI_DB"] = {
@@ -2524,11 +2558,11 @@ function mcpRequest(
   });
 }
 
-function createSpyEnv(): {
+function createSpyEnv(lastChecked?: MockData["lastChecked"]): {
   getEnv: () => Environment;
   getCallCount: () => number;
 } {
-  const base = createEnv();
+  const base = createEnv(lastChecked);
   let callCount = 0;
   const db: Environment["RATESAPI_DB"] = {
     prepare(sql: string) {
@@ -2603,9 +2637,8 @@ function createProductionEnv(): Environment {
 interface MockData {
   latest: Partial<Record<DataType, SupportedModels>>;
   historical: Partial<Record<DataType, Record<string, SupportedModels>>>;
-  // The last_checked value of every latest_data row. "missing-column" acts
-  // like a database without the migration: a query of the column fails.
-  lastChecked?: string | null | "missing-column";
+  // An error fails only the query that selects last_checked.
+  lastChecked?: string | null | Error;
 }
 
 function createD1Mock(data: MockData): Environment["RATESAPI_DB"] {
@@ -2669,8 +2702,8 @@ function selectAll(
 ): Record<string, unknown>[] {
   if (sql.includes("FROM latest_data")) {
     if (sql.includes("last_checked")) {
-      if (data.lastChecked === "missing-column") {
-        throw new Error("D1_ERROR: no such column: last_checked: SQLITE_ERROR");
+      if (data.lastChecked instanceof Error) {
+        throw data.lastChecked;
       }
 
       return Object.keys(data.latest).map((dataType) => ({

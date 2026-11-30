@@ -218,6 +218,19 @@ describe("homepageMarkdown", () => {
     }
   });
 
+  test("explains how to check dataset freshness in the source FAQ", () => {
+    const answer = markdown
+      .split("### Where do the rates come from?")[1]
+      ?.split("###")[0];
+    expect(answer).toContain("(https://www.ratesapi.nz/api/v1/health)");
+    expect(answer).toContain("`lastChecked`");
+    expect(answer).toContain("`stale`");
+    expect(answer).toContain("`lastUpdated`");
+    expect(answer).toContain("complete");
+    expect(answer).toContain("unchanged");
+    expect(answer).toContain("partial");
+  });
+
   test("uses absolute links only", () => {
     for (const match of markdown.matchAll(/\]\((?<href>[^)]+)\)/gu)) {
       expect(match.groups?.href).toStartWith("https://");
