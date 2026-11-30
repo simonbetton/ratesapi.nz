@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { toSavableJson } from "../src/lib/data-loader";
 import type { DataType, SupportedModels } from "../src/lib/data-loader";
+import { generateId } from "../src/lib/generate-id";
 import type { CarLoanRates } from "../src/models/car-loan-rates";
 import type { CreditCardRates } from "../src/models/credit-card-rates";
 import type { MortgageRates } from "../src/models/mortgage-rates";
@@ -69,30 +70,34 @@ const personalLoanRates: PersonalLoanRates = {
   ],
 };
 
-const carLoanRates: CarLoanRates = {
-  type: "CarLoanRates",
-  lastUpdated: "2026-04-30T00:00:00.000Z",
-  data: [
-    {
-      id: "institution:asb",
-      name: "ASB",
-      products: [
-        {
-          id: "product:asb:car-loan",
-          name: "Car Loan",
-          rates: [
-            {
-              id: "rate:asb:car-loan:secured",
-              rate: 13.95,
-              plan: "Secured",
-              condition: "$5,000 plus",
-            },
-          ],
-        },
-      ],
-    },
-  ],
-};
+function asbCarLoanSample(product: "Car Loan" | "Personal Loan"): CarLoanRates {
+  return {
+    type: "CarLoanRates",
+    lastUpdated: "2026-04-30T00:00:00.000Z",
+    data: [
+      {
+        id: "institution:asb",
+        name: "ASB",
+        products: [
+          {
+            id: generateId(["product", "asb", product]),
+            name: product,
+            rates: [
+              {
+                id: generateId(["rate", "asb", product, "secured"]),
+                rate: 13.95,
+                plan: "Secured",
+                condition: "$5,000 plus",
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+}
+
+const carLoanRates = asbCarLoanSample("Personal Loan");
 
 const creditCardRates: CreditCardRates = {
   type: "CreditCardRates",
@@ -124,18 +129,33 @@ const seedRows: { dataType: DataType; data: SupportedModels }[] = [
   { dataType: "credit-card-rates", data: creditCardRates },
 ];
 
-const seedStatements: string[] = [];
+export function localSeedSql(): string {
+  const seedStatements: string[] = [];
 
-for (const row of seedRows) {
-  const data = toSavableJson(row.data);
+  for (const row of seedRows) {
+    const data = toSavableJson(row.data);
 
+    seedStatements.push(
+      `INSERT OR IGNORE INTO latest_data (data_type, data, last_updated) VALUES ('${row.dataType}', '${data}', '${row.data.lastUpdated}')`,
+      `INSERT OR IGNORE INTO historical_data (data_type, date, data) VALUES ('${row.dataType}', '${seedDate}', '${data}')`
+    );
+  }
+
+  // Replace only the untouched sample from earlier local setups. A collection
+  // may already own the row, even if its stored payload happens to match.
+  const legacyData = toSavableJson(asbCarLoanSample("Car Loan"));
   seedStatements.push(
-    `INSERT OR IGNORE INTO latest_data (data_type, data, last_updated) VALUES ('${row.dataType}', '${data}', '${row.data.lastUpdated}')`,
-    `INSERT OR IGNORE INTO historical_data (data_type, date, data) VALUES ('${row.dataType}', '${seedDate}', '${data}')`
+    `UPDATE latest_data SET data = '${toSavableJson(carLoanRates)}'
+     WHERE data_type = 'car-loan-rates' AND data = '${legacyData}'
+       AND last_updated = '${carLoanRates.lastUpdated}' AND last_checked IS NULL
+       AND NOT EXISTS (SELECT 1 FROM publication_state WHERE data_type = 'car-loan-rates')`
   );
+  return seedStatements.join(";");
 }
 
-runLocalD1(seedStatements.join(";"));
+if (import.meta.main) {
+  runLocalD1(localSeedSql());
+}
 
 function runLocalD1(command: string): void {
   execFileSync(
