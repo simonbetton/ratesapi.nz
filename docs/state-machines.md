@@ -124,7 +124,8 @@ A batch records its start time before opening the shared transport. Every catego
 | Reconciling | Missing/unreviewed product | Retain entire stored institution; add blocker |
 | Reconciling | Reviewed institution exclusion | Remove stored institution |
 | Reconciled | Revision changed or collection time not newer | Conflict; no data/history/freshness mutation |
-| Reconciled | Equal data, complete | Mark checked; unchanged |
+| Reconciled | Equal data, complete, current schema | Record check time and advance the revision |
+| Reconciled | Equal data, complete, legacy schema | Warn after the failed batch rolls back. Preserve the data, history and revision. Freshness stays unknown. |
 | Reconciled | Equal data, partial | No write; retain freshness |
 | Reconciled | Changed | Atomic history/latest batch; complete sets check time, partial preserves it |
 | Saved | Outages only | Warn and return success |
@@ -149,6 +150,8 @@ States: missing tables, legacy schema, current schema, seeded/empty, failed. Inv
 | Legacy | ALTER fails, column absent | Fail |
 | Current | Repeated migration | No change |
 | Legacy/current | First guarded publication read | Create additive publication_state table if absent |
+
+CI runs the guarded writer before and after migration against local D1. A changed legacy publication saves the snapshot. An unchanged check verifies the missing column and warns. After migration, the first complete check records freshness under the usual revision and collection-start guards.
 
 ### 5. API reads, history queries, freshness, and routing
 

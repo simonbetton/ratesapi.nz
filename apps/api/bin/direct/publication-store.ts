@@ -128,11 +128,23 @@ export function createPublicationStore(
     try {
       await execute(statements);
     } catch (error) {
-      if (!legacyLatest || !complete || !isMissingLastCheckedError(error)) {
+      if (!complete || !isMissingLastCheckedError(error)) {
         throw error;
       }
-      // The failed batch rolled back its claim too. Preserve the existing
-      // compatibility path without ever pretending a legacy check was recorded.
+      // The failed batch rolled back its claim too. An unchanged check has
+      // nothing to persist when this database predates last_checked.
+      if (!legacyLatest) {
+        const columns = await execute(["PRAGMA table_info(latest_data)"], true);
+        const names = new Set(columns.map((column) => column.name));
+        if (!names.has("last_updated") || names.has("last_checked")) {
+          // A failing trigger can mention a similar column on a current schema.
+          throw error;
+        }
+        console.warn(
+          "latest_data has no last_checked column. The complete check was not recorded. Run bun run db:migrate."
+        );
+        return;
+      }
       console.warn(
         "latest_data has no last_checked column; run bun run db:migrate"
       );

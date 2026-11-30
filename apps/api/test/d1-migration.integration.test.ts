@@ -5,9 +5,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { createPublicationStore } from "../bin/direct/publication-store";
 import { migrateD1 } from "../bin/migrate-d1";
 import type { D1RunOptions, D1Target } from "../bin/utils";
-import { extractWranglerRows, markCheckedInD1, saveToD1 } from "../bin/utils";
+import { extractWranglerRows } from "../bin/utils";
 import { toSavableJson } from "../src/lib/data-loader";
 import type { MortgageRates } from "../src/models/mortgage-rates";
 
@@ -141,55 +142,71 @@ describe.skipIf(!RUN_INTEGRATION)("migrateD1 local D1 integration", () => {
     }
   });
 
-  test(
-    "keeps scrapes working before the migration, then adds the column once and keeps the rows",
-    async () => {
-      const db = database("old", path.join(tempDir, "old-schema.sql"));
-      const dataType = "mortgage-rates";
-
-      // Before the migration: a save still works and a check is only a warning.
-      await expect(
-        saveToD1(sampleData("ANZ v1"), dataType, { target, run: db.run })
-      ).resolves.toBe(true);
-      await expect(
-        markCheckedInD1(dataType, { target, run: db.run })
-      ).resolves.toBe(false);
-      const [before] = db.query(
-        `SELECT data, last_updated FROM latest_data WHERE data_type='${dataType}'`
+  test("guards publication and preserves freshness across the last_checked migration", async () => {
+    const db = database("old", path.join(tempDir, "old-schema.sql"));
+    const publication = (at: string) =>
+      createPublicationStore("mortgage-rates", at, {
+        target,
+        run: db.run,
+        now: () => new Date("2026-01-01T12:00:00Z"),
+      });
+    function state() {
+      const rows = db.query(
+        "SELECT * FROM latest_data; SELECT * FROM historical_data; SELECT * FROM publication_state"
       );
-      expect(before?.data).toBe(toSavableJson(sampleData("ANZ v1")));
+      expect(rows).toHaveLength(3);
+      const [latest, history, guard] = rows;
+      return { latest, history, guard };
+    }
 
-      expect(migrateD1({ target, run: db.run })).toBe("added");
-      expect(migrateD1({ target, run: db.run })).toBe("already-present");
+    const first = publication("2026-01-01T01:00:00Z");
+    const original = sampleData("ANZ v1");
+    expect(await first.read()).toBeNull();
+    await first.save(original, true);
+    const before = state();
+    expect(before.latest?.data).toBe(toSavableJson(original));
+    expect(before.history?.data).toBe(before.latest?.data);
+    expect(before.guard?.collected_at).toBe("2026-01-01T01:00:00.000Z");
 
-      const [migrated] = db.query(
-        `SELECT data, last_updated, last_checked FROM latest_data WHERE data_type='${dataType}'`
-      );
-      expect(migrated).toEqual({ ...before, last_checked: null });
+    const legacyCheck = publication("2026-01-01T02:00:00Z");
+    expect(await legacyCheck.read()).toEqual(original);
+    await legacyCheck.markChecked();
+    expect(state()).toEqual(before);
 
-      // After the migration: an unchanged scrape records only the check.
-      await expect(
-        markCheckedInD1(dataType, { target, run: db.run })
-      ).resolves.toBe(true);
-      const [checked] = db.query(
-        `SELECT data, last_updated, last_checked FROM latest_data WHERE data_type='${dataType}'`
-      );
-      expect(checked?.data).toBe(before?.data);
-      expect(checked?.last_updated).toBe(before?.last_updated);
-      expect(checked?.last_checked).toMatch(d1Timestamp);
+    expect(migrateD1({ target, run: db.run })).toBe("added");
+    expect(migrateD1({ target, run: db.run })).toBe("already-present");
+    expect(state()).toEqual({
+      ...before,
+      latest: { ...before.latest, last_checked: null },
+    });
 
-      // A changed scrape records both times in one batch.
-      await expect(
-        saveToD1(sampleData("ANZ v2"), dataType, { target, run: db.run })
-      ).resolves.toBe(true);
-      const [saved] = db.query(
-        `SELECT last_updated, last_checked FROM latest_data WHERE data_type='${dataType}'`
-      );
-      expect(saved?.last_checked).toMatch(d1Timestamp);
-      expect(saved?.last_checked).toBe(saved?.last_updated);
-    },
-    TEST_TIMEOUT_MS
-  );
+    const currentCheck = publication("2026-01-01T03:00:00Z");
+    expect(await currentCheck.read()).toEqual(original);
+    await currentCheck.markChecked();
+    const checked = state();
+    expect(checked.latest).toEqual({
+      ...before.latest,
+      last_checked: expect.stringMatching(d1Timestamp),
+    });
+    expect(checked.history).toEqual(before.history);
+    expect(checked.guard?.collected_at).toBe("2026-01-01T03:00:00.000Z");
+    expect(checked.guard?.revision).not.toBe(before.guard?.revision);
+
+    const older = publication("2026-01-01T02:30:00Z");
+    expect(await older.read()).toEqual(original);
+    await expect(older.markChecked()).rejects.toThrow("newer publication");
+    expect(state()).toEqual(checked);
+
+    const changed = publication("2026-01-01T04:00:00Z");
+    expect(await changed.read()).toEqual(original);
+    const replacement = sampleData("ANZ v2");
+    await changed.save(replacement, true);
+    const saved = state();
+    expect(saved.latest?.data).toBe(toSavableJson(replacement));
+    expect(saved.history?.data).toBe(saved.latest?.data);
+    expect(saved.latest?.last_checked).toMatch(d1Timestamp);
+    expect(saved.latest?.last_checked).toBe(saved.latest?.last_updated);
+  }, 180_000);
 
   test(
     "changes nothing in a database made from the current schema.sql",
