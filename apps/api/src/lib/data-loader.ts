@@ -145,34 +145,68 @@ export async function getAvailableDates(
   }
 }
 
-/**
- * Loads data for a range of dates
- */
+// A captured mortgage snapshot is around 160 KB encoded. Sixteen days keep
+// the input for each read around 2.5 MB at that size.
+const minimumHistoryPageSize = 16;
+// Leave headroom within the Workers Free 50-query budget for the date index,
+// concurrent publications and the final read if the requested end has no row.
+const targetHistoryPages = 40;
+
 export async function loadTimeSeriesData<Schema extends TSchema>(
   dataType: DataType,
   startDate: string,
   endDate: string,
   db: Database,
-  schema: Schema
-): Promise<Record<string, Schema["static"]>> {
+  schema: Schema,
+  availableDates: readonly string[],
+  select: (snapshot: Schema["static"]) => Schema["static"] | null = (
+    snapshot
+  ) => snapshot
+) {
   try {
-    const stmt = db.prepare(
-      "SELECT date, data FROM historical_data WHERE data_type = ? AND date >= ? AND date <= ? ORDER BY date ASC"
+    const storedDays = availableDates.filter(
+      (date) => date >= startDate && date <= endDate
+    ).length;
+    const pageSize = Math.max(
+      minimumHistoryPageSize,
+      Math.ceil(storedDays / targetHistoryPages)
     );
-    const results = await stmt.bind(dataType, startDate, endDate).all();
-
     const timeSeries: Record<string, Schema["static"]> = {};
-
-    for (const row of results.results) {
-      const date = readStringField(row, "date");
-      const data = readStringField(row, "data");
-
-      if (date && data) {
-        timeSeries[date] = parseSchema(schema, fromSavableJson(data));
+    let hasSnapshots = false;
+    let cursor: string | undefined;
+    for (;;) {
+      const comparison = cursor === undefined ? ">=" : ">";
+      // oxlint-disable-next-line no-await-in-loop -- the next read starts after this page's final date.
+      const page = await db
+        .prepare(
+          `SELECT date, data FROM historical_data WHERE data_type = ? AND date ${comparison} ? AND date <= ? ORDER BY date ASC LIMIT ?`
+        )
+        .bind(dataType, cursor ?? startDate, endDate, pageSize)
+        .all();
+      for (const row of page.results) {
+        const date = readStringField(row, "date");
+        const data = readStringField(row, "data");
+        if (!date || !data) {
+          continue;
+        }
+        hasSnapshots = true;
+        const selected = select(parseSchema(schema, fromSavableJson(data)));
+        if (selected !== null) {
+          timeSeries[date] = selected;
+        }
       }
-    }
 
-    return timeSeries;
+      const lastDate = readStringField(page.results.at(-1) ?? null, "date");
+      if (page.results.length < pageSize || lastDate === endDate) {
+        return { timeSeries, hasSnapshots };
+      }
+      if (!lastDate || (cursor !== undefined && lastDate <= cursor)) {
+        throw new Error(
+          "Historical range query did not advance its date cursor"
+        );
+      }
+      cursor = lastDate;
+    }
   } catch (error) {
     log.error({ dataType, error }, "Failed to load time series data");
     throw new Error(
