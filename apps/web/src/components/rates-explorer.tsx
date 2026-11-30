@@ -331,7 +331,7 @@ function ExplorerFilters({
               value={filters.term}
             >
               <option value="">All terms</option>
-              {mortgageTerms.map(({ term }) => (
+              {mortgageTerms.map((term) => (
                 <option key={term} value={term}>
                   {term}
                 </option>
@@ -481,7 +481,7 @@ function TermCurveCard({
   const curve = termCurve(filterRows(rows, { ...filters, term: "" }));
   return (
     <ChartCard
-      subtitle="Lowest and median rate for each term, floating first"
+      subtitle="Lowest and median rates for floating and standard fixed terms"
       title="Rates across terms"
     >
       <LineChart
@@ -502,7 +502,7 @@ function TermCurveCard({
           },
         ]}
         ticks={curve.map((point) => point.short)}
-        title="Lowest and median mortgage rate for each term"
+        title="Lowest and median mortgage rates for floating and standard fixed terms"
       />
     </ChartCard>
   );
