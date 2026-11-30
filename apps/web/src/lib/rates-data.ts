@@ -418,11 +418,11 @@ export function loadLatest(category: Category) {
 export function loadHistory(
   category: Category,
   latestDate: string,
-  attempt = 0
+  options: { retry?: boolean } = {}
 ) {
-  const key = `${category}:${latestDate}:${attempt}`;
+  const key = `${category}:${latestDate}`;
   let promise = historyCache.get(key);
-  if (!promise) {
+  if (!promise || options.retry) {
     promise = fetchHistory(category);
     historyCache.set(key, promise);
   }

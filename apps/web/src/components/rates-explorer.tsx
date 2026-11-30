@@ -533,8 +533,8 @@ function HistoryCard({
   filters: RateFilters;
   latestDate: string;
 }) {
-  const [attempt, setAttempt] = useState(0);
-  const result = use(loadHistory(category, latestDate, attempt));
+  const [, setAttempt] = useState(0);
+  const result = use(loadHistory(category, latestDate));
   const term = historyTerm(category, filters);
   const subtitle = historySubtitle(category, filters);
 
@@ -544,7 +544,10 @@ function HistoryCard({
         <p className="chart-empty">{result.message}</p>
         <button
           className="explorer-button"
-          onClick={() => setAttempt((current) => current + 1)}
+          onClick={() => {
+            void loadHistory(category, latestDate, { retry: true });
+            setAttempt((current) => current + 1);
+          }}
           type="button"
         >
           <RotateCw aria-hidden="true" size={14} />
