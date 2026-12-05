@@ -1069,10 +1069,11 @@ describe("rendered major-bank rate tables", () => {
     const adapter = source("westpac-mortgage");
     const url = adapter.urls[0] ?? "";
     const html = pages.get(url) ?? "";
-    for (const changed of [
-      html.replace(/<tr>[^\n]*18 months[^\n]*<\/tr>/u, ""),
-      html.replace("18 months", "1 year"),
-    ]) {
+    const $ = load(html);
+    $("#choices-fixed tbody tr")
+      .filter((_, row) => $(row).text().includes("18 months"))
+      .remove();
+    for (const changed of [$.html(), html.replace("18 months", "1 year")]) {
       expect(() =>
         adapter.parse(new Map([...pages, [url, changed]]))
       ).toThrow();
@@ -1107,7 +1108,7 @@ describe("rendered major-bank rate tables", () => {
           [
             url,
             html.replace(
-              "greater than 85% and less than 90%",
+              /greater than 85% and\s+less than 90%/u,
               "at least 85% and less than 90%"
             ),
           ],
