@@ -445,7 +445,14 @@
           "Choices Everyday"
         ],
         "sourceUrl": "https://www.westpac.co.nz/home-loans-mortgages/interest-rates/",
-        "reviewedAt": "2026-10-05"
+        "reviewedAt": "2026-12-05",
+        "productDecisions": {
+          "Special": {
+            "replacements": ["Choices Fixed"],
+            "reason": "Westpac moved to one advertised fixed rate card on 3 December 2026. The obsolete Special product is replaced by Choices Fixed; Standard remains for the Choices Floating base rate.",
+            "sourceUrl": "https://www.westpac.co.nz/about-us/media/westpac-nz-simplifies-home-loan-process-by-offering-a-single-set-of-fixed-rates-2/"
+          }
+        }
       },
       "personal-loan-rates": {
         "status": "active",
@@ -539,9 +546,19 @@
       "mortgage-rates": {
         "status": "active",
         "reason": "Current public rate page mapped to a tested direct adapter. Legacy products are listed below for migration review.",
-        "legacyProducts": ["Residential"],
+        "legacyProducts": ["Residential", "Low equity"],
         "sourceUrl": "https://www.nbs.co.nz/interest-rates-and-fees",
-        "reviewedAt": "2026-10-04"
+        "reviewedAt": "2026-12-05",
+        "productDecisions": {
+          "Low equity": {
+            "replacements": [
+              "Low equity (LVR >80% and <85%)",
+              "Low equity (LVR >85% and <90%)"
+            ],
+            "reason": "NBS replaced the generic low-equity table with two distinct LVR bands dated 1 December 2026.",
+            "sourceUrl": "https://www.nbs.co.nz/interest-rates-and-fees"
+          }
+        }
       },
       "personal-loan-rates": {
         "status": "active",

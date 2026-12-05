@@ -140,29 +140,58 @@ export const tableSources: DirectSource[] = [
     parse(pages) {
       const html = page(pages, nbs);
       const rates: Observation[] = [];
-      for (const [pattern, product] of [
-        [/^NBS Home Loan rates\s*6 months/u, "Residential"],
-        [/^NBS Home Loan rates for low equity/u, "Low equity"],
+      for (const [pattern, product, eligibility, count] of [
+        [
+          /^NBS Home Loan rates\s*6 months/u,
+          "Residential",
+          "Minimum 20% equity.",
+          5,
+        ],
+        [
+          /^NBS Home Loan rates for loan to value ratio \(LVR\) greater than 80% and less than 85%/u,
+          "Low equity (LVR >80% and <85%)",
+          "LVR greater than 80% and less than 85%; residential term or redraw loans only.",
+          4,
+        ],
+        [
+          /^NBS Home Loan rates for loan to value ratio \(LVR\) greater than 85% and less than 90%/u,
+          "Low equity (LVR >85% and <90%)",
+          "LVR greater than 85% and less than 90%; residential term or redraw loans only.",
+          4,
+        ],
       ] as const) {
-        for (const [label, value] of matchingTable(html, pattern).slice(1)) {
-          if (value === undefined) {
-            // The full-width terms disclosure is not a rate row.
-            continue;
+        const rows = matchingTable(html, pattern).slice(1);
+        const disclosure = rows.find(([, value]) => value === undefined)?.[0];
+        const [, date] = requiredMatch(
+          disclosure ?? "",
+          /Interest rates are current as of (?<date>\d{1,2} [A-Za-z]+ \d{4})\b/u
+        );
+        const entries = requireCount(
+          rows.filter((row) => row.length === 2),
+          count
+        );
+        const terms = new Set<string>();
+        for (const [label, value] of entries) {
+          const flexi = label === "NBS Flexi Loan variable interest rate";
+          const termInMonths = flexi ? null : termMonths(label ?? "");
+          const key = flexi ? "flexi" : String(termInMonths);
+          if (
+            terms.has(key) ||
+            (flexi ? count !== 5 : ![6, 12, 24, null].includes(termInMonths))
+          ) {
+            throw new Error(`Unexpected NBS mortgage term: ${label}`);
           }
-          const flexi = label?.startsWith("NBS Flexi Loan");
+          terms.add(key);
           rates.push({
             product: flexi ? "Flexi Loan" : product,
-            termInMonths: flexi ? null : termMonths(label ?? ""),
-            rate: percentage(value),
+            termInMonths,
+            rate: percentage(value ?? ""),
             sourceUrl: nbs,
-            condition:
-              product === "Low equity"
-                ? "Less than 20% equity. Published rates for new lending; existing floating facilities may have a different effective date."
-                : "Minimum 20% equity. Published rates for new lending; existing floating facilities may have a different effective date.",
+            condition: `${eligibility} Rates current as of ${date} per NBS; lending criteria and conditions apply.`,
           });
         }
       }
-      return requireCount(rates, 9);
+      return rates;
     },
   },
   {
