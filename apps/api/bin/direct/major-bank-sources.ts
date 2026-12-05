@@ -128,17 +128,20 @@ function bnzMortgage(pages: ReadonlyMap<string, string>): Observation[] {
 
 function westpacMortgage(pages: ReadonlyMap<string, string>): Observation[] {
   const html = page(pages, westpac);
-  const fixed = requireCount(matchingTable(html, /^Rate\s*Term/u).slice(1), 14);
+  const fixed = requireCount(matchingTable(html, /^Rate\s*Term/u).slice(1), 7);
+  const expectedTerms = new Set([6, 12, 18, 24, 36, 48, 60]);
   const rates: Observation[] = fixed.map(([rate, label]) => {
-    const special = / - special\*?$/u.test(label ?? "");
+    const termInMonths = termMonths(label ?? "");
+    if (termInMonths === null || !expectedTerms.delete(termInMonths)) {
+      throw new Error(`Unexpected or duplicate Westpac fixed term: ${label}`);
+    }
     return {
-      product: special ? "Special" : "Standard",
-      termInMonths: termMonths((label ?? "").replace(/ - special\*?$/u, "")),
+      product: "Choices Fixed",
+      termInMonths,
       rate: percentage(rate ?? ""),
       sourceUrl: westpac,
-      condition: special
-        ? "Minimum 20% equity plus salary credit to a Westpac transaction account; business and investment lending excluded."
-        : null,
+      condition:
+        "Residential lending only; a low equity margin may apply below 20% equity. Lending and eligibility criteria apply.",
     };
   });
   const floating = requireCount(
@@ -212,7 +215,11 @@ export const majorBankSources: DirectSource[] = [
     dataset: "mortgage-rates",
     urls: [westpac, greater],
     browser: {
-      [westpac]: { selector: ".charge-table__cell", minimumRates: 17 },
+      [westpac]: {
+        selector:
+          "#choices-fixed table .charge-table__cell, #choices-floating table .charge-table__cell",
+        minimumRates: 10,
+      },
       [greater]: { selector: "li", minimumRates: 1 },
     },
     parse: westpacMortgage,

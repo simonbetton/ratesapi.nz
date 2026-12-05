@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 
 import { load } from "cheerio";
@@ -20,6 +21,28 @@ import { MortgageRates } from "../src/models/mortgage-rates";
 import responses from "./fixtures/direct/responses.json";
 
 const pages = new Map(Object.entries(responses));
+
+for (const [url, file] of [
+  [
+    "https://www.westpac.co.nz/home-loans-mortgages/interest-rates/",
+    "westpac-mortgages.html",
+  ],
+  ["https://www.nbs.co.nz/interest-rates-and-fees", "nbs-mortgages.html"],
+] as const) {
+  const fixture = readFileSync(
+    new URL(`fixtures/direct/${file}`, import.meta.url),
+    "utf-8"
+  );
+  // The NBS page also supplies the personal-loan fixture, whose table is unchanged.
+  const existing =
+    file === "nbs-mortgages.html"
+      ? (pages.get(url) ?? "").replaceAll(
+          /<table\b[^>]*>(?:(?!<\/table>)[\s\S])*?<\/table>/gu,
+          (table) => (table.includes("NBS Home Loan rates") ? "" : table)
+        )
+      : "";
+  pages.set(url, existing + fixture);
+}
 const captureDate = new Date("2026-10-05T00:00:00Z");
 
 function source(id: string): DirectSource {
@@ -1013,7 +1036,24 @@ describe("rendered major-bank rate tables", () => {
 
   test("Westpac excludes old floating rates in prose and preserves a genuine zero-interest offer", () => {
     const rates = source("westpac-mortgage").parse(pages);
-    expect(rates).toHaveLength(18);
+    expect(rates).toHaveLength(11);
+    expect(
+      rates
+        .filter((rate) => rate.product === "Choices Fixed")
+        .map(({ termInMonths, rate }) => [termInMonths, rate])
+    ).toEqual([
+      [6, 4.89],
+      [12, 4.99],
+      [18, 5.19],
+      [24, 5.35],
+      [36, 5.49],
+      [48, 5.55],
+      [60, 5.59],
+    ]);
+    expect(rates.some((rate) => rate.product === "Special")).toBe(false);
+    expect(
+      rates.find((rate) => rate.product === "Choices Fixed")?.condition
+    ).toContain("low equity margin");
     expect(
       rates.find(
         (rate) => rate.product === "Standard" && rate.termInMonths === null
@@ -1023,6 +1063,125 @@ describe("rendered major-bank rate tables", () => {
       rates.find((rate) => rate.product === "Greater Choices")
     ).toMatchObject({ rate: 0, termInMonths: 60 });
     expect(rates.some((rate) => rate.rate === 6.14)).toBe(false);
+  });
+
+  test("Westpac refuses incomplete or duplicate fixed terms", () => {
+    const adapter = source("westpac-mortgage");
+    const url = adapter.urls[0] ?? "";
+    const html = pages.get(url) ?? "";
+    const $ = load(html);
+    $("#choices-fixed tbody tr")
+      .filter((_, row) => $(row).text().includes("18 months"))
+      .remove();
+    for (const changed of [$.html(), html.replace("18 months", "1 year")]) {
+      expect(() =>
+        adapter.parse(new Map([...pages, [url, changed]]))
+      ).toThrow();
+    }
+  });
+
+  test("NBS keeps the 5+4+4 rates and lender dates for each equity band", () => {
+    const adapter = source("nbs-mortgage");
+    const rates = adapter.parse(pages);
+    expect(rates).toHaveLength(13);
+    expect(rates.filter((rate) => rate.product === "Flexi Loan")).toHaveLength(
+      1
+    );
+    expect(
+      rates
+        .filter((rate) => rate.termInMonths === 12)
+        .map((rate) => [
+          rate.product,
+          rate.rate,
+          rate.condition?.match(/current as of (?<date>[^;]+)/u)?.[1],
+        ])
+    ).toEqual([
+      ["Residential", 5.19, "8 September 2026 per NBS"],
+      ["Low equity (LVR >80% and <85%)", 5.49, "1 December 2026 per NBS"],
+      ["Low equity (LVR >85% and <90%)", 5.94, "1 December 2026 per NBS"],
+    ]);
+    const url = adapter.urls[0] ?? "";
+    const html = pages.get(url) ?? "";
+    expect(() =>
+      adapter.parse(
+        new Map([
+          [
+            url,
+            html.replace(
+              /greater than 85% and\s+less than 90%/u,
+              "at least 85% and less than 90%"
+            ),
+          ],
+        ])
+      )
+    ).toThrow("Expected one table");
+  });
+
+  test("reviewed lender changes replace obsolete current rows at publication", async () => {
+    const adapters = [source("westpac-mortgage"), source("nbs-mortgage")];
+    const lenders = institutions.filter(({ id }) =>
+      adapters.some(({ institution }) => institution === id)
+    );
+    const result = await collectDirectDataset(
+      "mortgage-rates",
+      lenders,
+      adapters,
+      fixtureFetch
+    );
+    expect(result.blockers).toEqual([]);
+    const live = result.model;
+    if (live?.type !== "MortgageRates") {
+      throw new Error("Missing mortgage candidate");
+    }
+    const old = {
+      ...live,
+      data: live.data.map((entry) => {
+        const westpac = entry.id === "institution:westpac";
+        const fixed = entry.products.find((product) =>
+          westpac
+            ? product.name === "Choices Fixed"
+            : product.name.startsWith("Low equity")
+        );
+        if (!fixed) {
+          throw new Error("Missing fixed-rate product");
+        }
+        return {
+          ...entry,
+          products: [
+            ...entry.products,
+            {
+              ...fixed,
+              id: `${fixed.id}-old`,
+              name: westpac ? "Special" : "Low equity",
+            },
+          ],
+        };
+      }),
+    };
+    let didSave = false;
+    await expect(
+      publishDirectDataset({
+        collect: async () => result,
+        load: async () => old,
+        markChecked: async () => {
+          throw new Error("Expected a new snapshot");
+        },
+        registry: lenders,
+        save: async (published, options) => {
+          expect(options.complete).toBe(true);
+          expect(published.data).toEqual(live.data);
+          didSave = true;
+          return true;
+        },
+      })
+    ).resolves.toBe("saved");
+    expect(didSave).toBe(true);
+    expect(
+      old.data.flatMap((entry) => entry.products.map(({ name }) => name))
+    ).toContain("Special");
+    expect(
+      old.data.flatMap((entry) => entry.products.map(({ name }) => name))
+    ).toContain("Low equity");
   });
 
   test("unpopulated browser cells fail extraction instead of producing a zero rate", () => {
