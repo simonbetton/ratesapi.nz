@@ -26,13 +26,13 @@
     "ora": "^10.0.0"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261127.1",
+    "@cloudflare/workers-types": "^5.20261203.1",
     "@types/bun": "catalog:",
     "@typescript/native-preview": "catalog:",
     "domhandler": "^6.0.1",
     "pino": "^10.4.0",
     "pino-pretty": "^13.2.0",
-    "playwright": "1.65.1",
+    "playwright": "1.65.2",
     "tsx": "4.23.15",
     "unpdf": "2.2.3",
     "wrangler": "catalog:"
