@@ -11,7 +11,7 @@
   "dependencies": {
     "@opennextjs/cloudflare": "^1.20.19",
     "fumadocs-core": "^16.19.7",
-    "fumadocs-mdx": "^15.6.4",
+    "fumadocs-mdx": "^15.6.5",
     "fumadocs-ui": "^16.19.7",
     "next": "^16.4.6",
     "react": "catalog:",
