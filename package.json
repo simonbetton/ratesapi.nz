@@ -14,7 +14,7 @@
       "react": "^19.3.1",
       "react-dom": "^19.3.1",
       "typescript": "^7.0.2",
-      "wrangler": "^4.168.0"
+      "wrangler": "^4.171.0"
     }
   },
   "type": "module",
