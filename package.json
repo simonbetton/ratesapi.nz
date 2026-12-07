@@ -14,7 +14,7 @@
       "react": "^19.3.1",
       "react-dom": "^19.3.1",
       "typescript": "^7.0.2",
-      "wrangler": "^4.168.0"
+      "wrangler": "^4.171.0"
     }
   },
   "type": "module",
@@ -31,13 +31,13 @@
     "prepare": "husky"
   },
   "devDependencies": {
-    "fallow": "^3.49.0",
+    "fallow": "^3.54.0",
     "husky": "^9.1.7",
-    "oxfmt": "^0.80.0",
-    "oxlint": "^1.95.0",
+    "oxfmt": "^0.81.0",
+    "oxlint": "^1.96.0",
     "react-doctor": "^0.9.23",
     "typescript": "catalog:",
-    "ultracite": "^8.3.1"
+    "ultracite": "^8.3.2"
   },
   "lint-staged": {
     "*.{js,jsx,mjs,ts,tsx,json,jsonc,css,md,mdx}": "ultracite fix"
