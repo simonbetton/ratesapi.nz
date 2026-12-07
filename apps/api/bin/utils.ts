@@ -37,7 +37,7 @@ export interface D1SaveDeps {
   complete?: boolean;
 }
 
-const wranglerConfigPath = fileURLToPath(
+export const wranglerConfigPath = fileURLToPath(
   new URL("../wrangler.toml", import.meta.url)
 );
 
@@ -278,9 +278,18 @@ export async function loadFromD1<Schema extends TSchema>(
   return null;
 }
 
-// Wrangler prints the SQLite error on stderr. The command (and so the error
-// message) always contains "last_checked", so match the SQLite text only.
+export class MissingLastCheckedColumnError extends Error {
+  constructor() {
+    super("D1 latest_data is missing its last_checked column");
+    this.name = "MissingLastCheckedColumnError";
+  }
+}
+
 export function isMissingLastCheckedError(error: unknown): boolean {
+  if (error instanceof MissingLastCheckedColumnError) {
+    return true;
+  }
+  // Wrangler includes the SQL in its error. Match only the SQLite diagnostic.
   const output = [
     error instanceof Error ? error.message : String(error),
     readOutput(error, "stdout"),

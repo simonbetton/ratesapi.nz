@@ -3,10 +3,10 @@ import { writeFile } from "node:fs/promises";
 import type { DataType, SupportedModels } from "../../src/lib/data-loader";
 import { parseSchema } from "../../src/lib/schema";
 import { hasDataChanged } from "../utils";
-import type { D1SaveDeps } from "../utils";
 import { collectDirectDataset, schemas, unreconciledProducts } from "./collect";
 import type { CollectionResult } from "./collect";
 import { createPublicationStore } from "./publication-store";
+import type { PublicationDependencies } from "./publication-store";
 import { directSources, institutions } from "./sources";
 import { createRecoverableCollectionTransport } from "./transport";
 import type { CoverageEntry, Institution } from "./types";
@@ -194,21 +194,18 @@ export async function publishDirectBatch(
 
 export function persistenceFor(
   result: CollectionResult,
-  io: D1SaveDeps = {}
+  io: PublicationDependencies = {}
 ): PublishDependencies {
   const { dataset } = result;
   const store = createPublicationStore(dataset, result.checkedAt, io);
   return {
     collect: () => Promise.resolve(result),
-    load: () => Promise.resolve(store.read()),
-    save: (model, { complete }) => {
-      store.save(model, complete);
-      return Promise.resolve(true);
+    load: store.read,
+    save: async (model, { complete }) => {
+      await store.save(model, complete);
+      return true;
     },
-    markChecked: () => {
-      store.markChecked();
-      return Promise.resolve();
-    },
+    markChecked: store.markChecked,
     registry: institutions,
   };
 }

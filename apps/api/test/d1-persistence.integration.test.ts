@@ -163,7 +163,7 @@ describe.skipIf(!RUN_INTEGRATION)("saveToD1 local D1 integration", () => {
     }
   });
 
-  test("publication guards and rollback survive real D1 command and file batches", () => {
+  test("publication guards and rollback survive real D1 command and file batches", async () => {
     const io = { target, run, now: fixedNow("2027-01-01T00:00:00Z") };
     const first = createPublicationStore(
       "mortgage-rates",
@@ -175,15 +175,15 @@ describe.skipIf(!RUN_INTEGRATION)("saveToD1 local D1 integration", () => {
       "2027-01-01T02:00:00Z",
       io
     );
-    first.read();
-    competing.read();
-    first.save(sampleData(), true);
+    await first.read();
+    await competing.read();
+    await first.save(sampleData(), true);
     const before = queryRows(
       "SELECT * FROM latest_data WHERE data_type='mortgage-rates'"
     );
-    expect(() =>
+    await expect(
       competing.save(sampleData({ lastUpdated: "2027-01-01T02:00:00Z" }), true)
-    ).toThrow(/concurrent|newer/u);
+    ).rejects.toThrow(/concurrent|newer/u);
     expect(
       queryRows("SELECT * FROM latest_data WHERE data_type='mortgage-rates'")
     ).toEqual(before);
@@ -199,7 +199,7 @@ describe.skipIf(!RUN_INTEGRATION)("saveToD1 local D1 integration", () => {
       "2027-01-01T03:00:00Z",
       io
     );
-    retry.read();
+    await retry.read();
     const revision = queryRows(
       "SELECT * FROM publication_state WHERE data_type='mortgage-rates'"
     );
@@ -211,7 +211,7 @@ describe.skipIf(!RUN_INTEGRATION)("saveToD1 local D1 integration", () => {
       "CREATE TRIGGER fail_guarded_latest BEFORE INSERT ON latest_data BEGIN SELECT RAISE(ABORT, 'guarded failure'); END",
     ]);
     try {
-      expect(() => retry.save(large, true)).toThrow();
+      await expect(retry.save(large, true)).rejects.toThrow();
       expect(
         queryRows(
           "SELECT * FROM publication_state WHERE data_type='mortgage-rates'"
@@ -228,12 +228,12 @@ describe.skipIf(!RUN_INTEGRATION)("saveToD1 local D1 integration", () => {
     } finally {
       execLocal(["--command", "DROP TRIGGER fail_guarded_latest"]);
     }
-    retry.save(large, false);
+    await retry.save(large, false);
     const stored = expectSingleRow(
       queryRows("SELECT data FROM latest_data WHERE data_type='mortgage-rates'")
     );
     expect(fromSavableJson(stored.data as string)).toEqual(large);
-    expect(() => competing.markChecked()).toThrow(/concurrent|newer/u);
+    await expect(competing.markChecked()).rejects.toThrow(/concurrent|newer/u);
   }, 180_000);
 
   test(

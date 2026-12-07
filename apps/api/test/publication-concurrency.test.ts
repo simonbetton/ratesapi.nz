@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import { expect, setSystemTime, test } from "bun:test";
+import { expect, setSystemTime, spyOn, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -228,8 +228,9 @@ test("a batch cannot republish a cached rate over a newer observation", async ()
   }
 });
 
-test("a legacy database can save changed data without claiming complete-check freshness", async () => {
+test("a legacy database saves changed data and warns on an unchanged check without advancing the revision", async () => {
   const { db, io } = database();
+  const warn = spyOn(console, "warn").mockImplementation(() => {});
   try {
     db.exec("ALTER TABLE latest_data DROP COLUMN last_checked");
     await expect(
@@ -243,6 +244,40 @@ test("a legacy database can save changed data without claiming complete-check fr
       strict: true,
     });
     expect(stored?.data[0]?.products[0]?.rates[0]?.rate).toBe(6);
+    const before = persisted(db);
+    warn.mockClear();
+    await expect(
+      publishDirectDataset({
+        ...persistenceFor(await collection(6, "2026-11-10T10:00:00Z"), io),
+        registry,
+      })
+    ).resolves.toBe("unchanged");
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("not recorded"));
+    expect(persisted(db)).toEqual(before);
+  } finally {
+    warn.mockRestore();
+    db.close();
+  }
+});
+
+test("an unchanged check propagates a permanent SQL error on the current schema", async () => {
+  const { db, io } = database();
+  try {
+    await publishDirectDataset({
+      ...persistenceFor(await collection(6, "2026-11-10T09:00:00Z"), io),
+      registry,
+    });
+    const before = persisted(db);
+    db.exec(
+      "CREATE TRIGGER broken_freshness BEFORE UPDATE OF last_checked ON latest_data BEGIN SELECT last_checked_at FROM latest_data; END"
+    );
+    await expect(
+      publishDirectDataset({
+        ...persistenceFor(await collection(6, "2026-11-10T10:00:00Z"), io),
+        registry,
+      })
+    ).rejects.toThrow("no such column: last_checked_at");
+    expect(persisted(db)).toEqual(before);
   } finally {
     db.close();
   }
