@@ -24,6 +24,10 @@ const pages = new Map(Object.entries(responses));
 
 for (const [url, file] of [
   [
+    "https://www.bnz.co.nz/personal-banking/home-loans/compare-bnz-home-loan-rates",
+    "bnz-mortgages.html",
+  ],
+  [
     "https://www.westpac.co.nz/home-loans-mortgages/interest-rates/",
     "westpac-mortgages.html",
   ],
@@ -1032,6 +1036,37 @@ describe("rendered major-bank rate tables", () => {
     expect(() => source("bnz-mortgage").parse(changed)).toThrow(
       "columns changed"
     );
+  });
+
+  test("BNZ collects the delivered rate table over HTTP and rejects incomplete data", async () => {
+    const adapter = source("bnz-mortgage");
+    const url = adapter.urls[0] ?? "";
+    const fetchPage = async (request: string, browser?: BrowserReadiness) => {
+      expect(request).toBe(url);
+      expect(browser).toBeUndefined();
+      return await fixtureFetch(request);
+    };
+    const result = await collectDirectDataset(
+      "mortgage-rates",
+      institutions.filter(({ id }) => id === "bnz"),
+      [adapter],
+      fetchPage
+    );
+    expect(result.blockers).toEqual([]);
+    expect(result.sources).toMatchObject([
+      { id: "bnz-mortgage", status: "ok", observations: 12 },
+    ]);
+    const html = pages.get(url) ?? "";
+    for (const [before, after, error] of [
+      ["18 months", "6 months", "duplicate BNZ mortgage term"],
+      ["4.99%", "—", "Expected a published percentage"],
+      ["<td>6.34%</td>", "", "Expected 5 rate rows"],
+    ] as const) {
+      expect(html).toContain(before);
+      expect(() =>
+        adapter.parse(new Map([[url, html.replace(before, after)]]))
+      ).toThrow(error);
+    }
   });
 
   test("Westpac excludes old floating rates in prose and preserves a genuine zero-interest offer", () => {

@@ -1,3 +1,5 @@
+import { load } from "cheerio";
+
 import {
   matchingTable,
   page,
@@ -5,6 +7,7 @@ import {
   plainText,
   requireCount,
   requiredMatch,
+  tableRows,
   termMonths,
 } from "./parsing";
 import type { DirectSource, Observation } from "./types";
@@ -62,9 +65,19 @@ function asbMortgage(pages: ReadonlyMap<string, string>): Observation[] {
   });
 }
 
+function bnzRateCell(text: string | undefined): number {
+  if (!text?.includes("%")) {
+    throw new Error("Expected a published percentage in the BNZ rate table");
+  }
+  return percentage(text);
+}
+
 function bnzMortgage(pages: ReadonlyMap<string, string>): Observation[] {
   const html = page(pages, bnz);
-  const rows = matchingTable(html, /^Term\s*Standard/u);
+  const $ = load(html);
+  // BNZ now publishes a complete rate table in the initial document.
+  $("#compare-rates table a.reference").remove();
+  const rows = tableRows($, "#compare-rates table");
   if (
     JSON.stringify(rows[0]) !==
     JSON.stringify([
@@ -78,13 +91,18 @@ function bnzMortgage(pages: ReadonlyMap<string, string>): Observation[] {
     throw new Error("BNZ home loan columns changed");
   }
   const data = requireCount(rows.slice(1), 8);
+  const terms = new Set([null, 6, 12, 18, 24, 36, 48, 60]);
   const rates: Observation[] = [];
-  for (const [label, standard, total, rapid, one] of data) {
+  for (const row of data) {
+    const [label, standard, total, rapid, one] = requireCount(row, 5);
     const termInMonths = termMonths(label ?? "");
+    if (!terms.delete(termInMonths)) {
+      throw new Error(`Unexpected or duplicate BNZ mortgage term: ${label}`);
+    }
     rates.push({
       product: "Standard",
       termInMonths,
-      rate: percentage(standard ?? ""),
+      rate: bnzRateCell(standard),
       sourceUrl: bnz,
       condition: "Minimum 20% equity; low equity premium may apply.",
     });
@@ -97,7 +115,7 @@ function bnzMortgage(pages: ReadonlyMap<string, string>): Observation[] {
         rates.push({
           product: product ?? "",
           termInMonths,
-          rate: percentage(rate ?? ""),
+          rate: bnzRateCell(rate),
           sourceUrl: bnz,
           condition:
             product === "Mortgage One"
@@ -200,13 +218,6 @@ export const majorBankSources: DirectSource[] = [
     institution: "bnz",
     dataset: "mortgage-rates",
     urls: [bnz],
-    browser: {
-      [bnz]: {
-        selector: "#compare-rates td",
-        minimumRates: 11,
-        requiredResponses: ["https://api.bnz.co.nz/v1/ratesfeed/home/xml"],
-      },
-    },
     parse: bnzMortgage,
   },
   {

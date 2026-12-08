@@ -107,10 +107,10 @@
     "datasets": {
       "mortgage-rates": {
         "status": "active",
-        "reason": "Live Chromium rendering verified; deterministic parser and hydration checks use only institution pages.",
+        "reason": "Published first-party home loan table verified in the delivered HTML; the parser requires all terms and products.",
         "legacyProducts": ["TotalMoney", "Standard", "Better Future Home Loan"],
         "sourceUrl": "https://www.bnz.co.nz/personal-banking/home-loans/compare-bnz-home-loan-rates",
-        "reviewedAt": "2026-10-05"
+        "reviewedAt": "2026-12-08"
       },
       "personal-loan-rates": {
         "status": "active",
