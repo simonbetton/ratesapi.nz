@@ -35,7 +35,7 @@ export const cardSources: DirectSource[] = [
       [sbs]: {
         selector: "body",
         minimumRates: 1,
-        rateTextPattern: String.raw`Purchase\s+interest\s+rate:\s*[\d.]+%\s*p\.a\.`,
+        rateTextPattern: /Purchase\s+interest\s+rate:\s*[\d.]+%\s*p\.a\./u,
         cloudChallenge: true,
       },
     },
@@ -51,20 +51,20 @@ export const cardSources: DirectSource[] = [
           rate: percentage(
             requiredMatch(
               text,
-              /Purchase interest rate: (?<value>[\d.]+)% p\.a\./u
+              /Purchase interest rate: (?<value>[\d.]+)% p\.a\./gu
             )[1] ?? ""
           ),
           cashAdvanceRate: percentage(
             requiredMatch(
               text,
-              /Cash advance interest rate: (?<value>[\d.]+)% p\.a\./u
+              /Cash advance interest rate: (?<value>[\d.]+)% p\.a\./gu
             )[1] ?? ""
           ),
           primaryFeeNZD: 0,
           interestFreePeriodInMonths: Number(
             requiredMatch(
               text,
-              /Get up to (?<value>\d+) days interest-free on your purchases/u
+              /Get up to (?<value>\d+) days interest-free on your purchases/gu
             )[1]
           ),
         },
@@ -85,19 +85,19 @@ export const cardSources: DirectSource[] = [
           rate: percentage(
             requiredMatch(
               text,
-              /Standard Interest Rate (?<value>[\d.]+)%/u
+              /Standard Interest Rate (?<value>[\d.]+)%/gu
             )[1] ?? ""
           ),
           cashAdvanceRate: percentage(
             requiredMatch(
               text,
-              /Cash Advance Interest Rate (?<value>[\d.]+)%/u
+              /Cash Advance Interest Rate (?<value>[\d.]+)%/gu
             )[1] ?? ""
           ),
           primaryFeeNZD: Number(
             requiredMatch(
               text,
-              /Account Fee An annual fee of \$(?<value>\d+(?:\.\d+)?) applied/u
+              /Account Fee An annual fee of \$(?<value>\d+(?:\.\d+)?) applied/gu
             )[1]
           ),
         },

@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
+import { isDeepStrictEqual } from "node:util";
 
 import { chromium } from "playwright";
 import type {
@@ -241,7 +242,7 @@ export function createCollectionTransport(
         throw new Error(`Browser URL is not declared by ${source.id}`);
       }
       const previous = specs.get(url);
-      if (previous && JSON.stringify(previous) !== JSON.stringify(spec)) {
+      if (previous && !isDeepStrictEqual(previous, spec)) {
         throw new Error(`Conflicting browser readiness for ${url}`);
       }
       specs.set(url, spec);
@@ -450,16 +451,11 @@ export async function renderPage(
       (readiness) => {
         if (readiness.responseType === "links") {
           return [...document.querySelectorAll("a[href]")].some((link) =>
-            new RegExp(readiness.linkTextPattern, "u").test(
-              link.textContent?.trim() ?? ""
-            )
+            readiness.linkTextPattern.test(link.textContent?.trim() ?? "")
           );
         }
         const cells = [...document.querySelectorAll(readiness.selector)];
-        const ratePattern = new RegExp(
-          readiness.rateTextPattern ?? "\\d+(?:\\.\\d+)?\\s*%",
-          "u"
-        );
+        const ratePattern = readiness.rateTextPattern ?? /\d+(?:\.\d+)?\s*%/u;
         return (
           cells.filter((cell) =>
             ratePattern.test(cell.textContent?.trim() ?? "")

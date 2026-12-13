@@ -22,10 +22,8 @@ export const retailSources: DirectSource[] = [
           return ["Fixed", "Variable"].flatMap((kind) => {
             const section = requiredMatch(
               text,
-              new RegExp(
-                `${kind} Loans - ([\\d.]+)% p.a. to ([\\d.]+)% p.a. for Secured Loans and ([\\d.]+)% p.a. to ([\\d.]+)% p.a. for Unsecured loans`,
-                "u"
-              )
+              / Loans - (?<secured>[\d.]+)% p\.a\. to (?<securedMax>[\d.]+)% p\.a\. for Secured Loans and (?<unsecured>[\d.]+)% p\.a\. to (?<unsecuredMax>[\d.]+)% p\.a\. for Unsecured loans/gu,
+              kind
             );
             return ["Secured", "Unsecured"].map((plan, i) => ({
               product: `${kind} ${dataset === "car-loan-rates" ? "Car" : "Personal"} Loan`,
@@ -50,15 +48,15 @@ export const retailSources: DirectSource[] = [
       const text = plainText(page(pages, gemCard));
       const rates = requiredMatch(
         text,
-        /Prevailing interest rate \(currently Gem Visa (?<visa>[\d.]+)% p\.a\.\/Gem CreditLine (?<line>[\d.]+)% p\.a\.\)/u
+        /Prevailing interest rate \(currently Gem Visa (?<visa>[\d.]+)% p\.a\.\/Gem CreditLine (?<line>[\d.]+)% p\.a\.\)/gu
       );
       const fees = requiredMatch(
         text,
-        /annual fees \(\$(?<visa>[\d.]+) Gem Visa \(charged \$[\d.]+ half yearly\)\/\$(?<line>[\d.]+) Gem CreditLine/u
+        /annual fees \(\$(?<visa>[\d.]+) Gem Visa \(charged \$[\d.]+ half yearly\)\/\$(?<line>[\d.]+) Gem CreditLine/gu
       );
       const cash = requiredMatch(
         text,
-        /For cash advances, an interest rate of (?<rate>[\d.]+)% p\.a\./u
+        /For cash advances, an interest rate of (?<rate>[\d.]+)% p\.a\./gu
       );
       return ["Gem Visa", "Credit Line"].map((product, i) => ({
         product,
@@ -117,7 +115,7 @@ export const retailSources: DirectSource[] = [
     parse(pages) {
       const match = requiredMatch(
         plainText(page(pages, udc)),
-        /Interest rates from (?<rate>[\d.]+)% p\.a\. to (?<maximum>[\d.]+)% p\.a\./u
+        /Interest rates from (?<rate>[\d.]+)% p\.a\. to (?<maximum>[\d.]+)% p\.a\./gu
       );
       return [
         {
@@ -141,7 +139,7 @@ export const retailSources: DirectSource[] = [
     parse(pages) {
       const match = requiredMatch(
         plainText(page(pages, ballantynes)),
-        /The current interest rate is (?<rate>[\d.]+) percent per annum, with minimum payment terms required/u
+        /The current interest rate is (?<rate>[\d.]+) percent per annum, with minimum payment terms required/gu
       );
       return [
         {

@@ -109,7 +109,7 @@ export const cooperativeSources: DirectSource[] = [
         const text = json.slots.overlapSlot.content.rightFeature.tagline;
         const match = requiredMatch(
           text,
-          /rates ranging from (?<value>[\d.]+)% to (?<maximum>[\d.]+)% p\.a\./iu
+          /rates ranging from (?<value>[\d.]+)% to (?<maximum>[\d.]+)% p\.a\./giu
         );
         return [
           {
@@ -165,11 +165,11 @@ export const cooperativeSources: DirectSource[] = [
         )[0]?.value ?? "";
       const feeMatch = requiredMatch(
         plainText(primaryFee),
-        /\$(?<value>\d+(?:\.\d+)?)\s*(?:every six months|every 6 months|six monthly)/iu
+        /\$(?<value>\d+(?:\.\d+)?)\s*(?:every six months|every 6 months|six monthly)/giu
       );
       const days = requiredMatch(
         plainText(details.slots.slot1.content.body),
-        /You can enjoy up to (?<value>\d+) days interest/iu
+        /You can enjoy up to (?<value>\d+) days interest/giu
       );
       return [
         {

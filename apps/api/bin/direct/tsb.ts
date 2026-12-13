@@ -46,17 +46,11 @@ export const tsbSources: DirectSource[] = [
         const rates = requireCount(
           matchingTable(
             html,
-            new RegExp(
-              `^${product} Mastercard Type of interest rate Rate `,
-              "u"
-            )
+            `${product} Mastercard Type of interest rate Rate `
           ),
           3
         );
-        const fees = matchingTable(
-          html,
-          new RegExp(`^${product} Mastercard Fee Amount `, "u")
-        );
+        const fees = matchingTable(html, `${product} Mastercard Fee Amount `);
         return {
           product,
           rate: percentage(tableValue(rates, "Purchase interest rate")),
@@ -66,7 +60,7 @@ export const tsbSources: DirectSource[] = [
           primaryFeeNZD: Number(
             requiredMatch(
               tableValue(fees, `Annual fee – ${product} Mastercard`),
-              /^\$(?<fee>\d+(?:\.\d+)?) per year$/u
+              /^\$(?<fee>\d+(?:\.\d+)?) per year$/gu
             )[1]
           ),
           sourceUrl: cards,
@@ -100,7 +94,7 @@ export const tsbSources: DirectSource[] = [
           rate: percentage(
             requiredMatch(
               personalText,
-              /Type of rate Fixed interest rate Rate (?<rate>[\d.]+)% p\.a/u
+              /Type of rate Fixed interest rate Rate (?<rate>[\d.]+)% p\.a/gu
             )[1] ?? ""
           ),
           condition:
@@ -112,7 +106,7 @@ export const tsbSources: DirectSource[] = [
           rate: percentage(
             requiredMatch(
               plainText(page(pages, overdraft)),
-              /Interest Overdraft interest rate Variable rate (?<rate>[\d.]+)% p\.a/u
+              /Interest Overdraft interest rate Variable rate (?<rate>[\d.]+)% p\.a/gu
             )[1] ?? ""
           ),
           condition:

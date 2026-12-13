@@ -164,7 +164,7 @@ export const tableSources: DirectSource[] = [
         const disclosure = rows.find(([, value]) => value === undefined)?.[0];
         const [, date] = requiredMatch(
           disclosure ?? "",
-          /Interest rates are current as of (?<date>\d{1,2} [A-Za-z]+ \d{4})\b/u
+          /Interest rates are current as of (?<date>\d{1,2} [A-Za-z]+ \d{4})\b/gu
         );
         const entries = requireCount(
           rows.filter((row) => row.length === 2),
@@ -402,7 +402,7 @@ export const tableSources: DirectSource[] = [
       const text = plainText(page(pages, simplicity));
       const match = requiredMatch(
         text,
-        /Simplicity floating rate (?<value>[\d.]+)%/u
+        /Simplicity floating rate (?<value>[\d.]+)%/gu
       );
       return [
         {

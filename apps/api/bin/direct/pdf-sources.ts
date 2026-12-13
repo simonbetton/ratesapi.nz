@@ -42,15 +42,15 @@ export const pdfSources: DirectSource[] = [
       return [
         [
           "Short Term Mortgage Finance",
-          /Short Term Mortgage Finance (?<rate>[\d.]+)%\s*-\s*(?<maximum>[\d.]+)%/u,
+          /Short Term Mortgage Finance (?<rate>[\d.]+)%\s*-\s*(?<maximum>[\d.]+)%/gu,
         ],
         [
           "Long Term Mortgage Finance — Housing",
-          /Housing\s*[–-]\s*(?<rate>[\d.]+)%\s*-\s*(?<maximum>[\d.]+)%/u,
+          /Housing\s*[–-]\s*(?<rate>[\d.]+)%\s*-\s*(?<maximum>[\d.]+)%/gu,
         ],
         [
           "Long Term Mortgage Finance — Land",
-          /Land\s*[–-]\s*(?<rate>[\d.]+)%\s*to\s*(?<maximum>[\d.]+)%/u,
+          /Land\s*[–-]\s*(?<rate>[\d.]+)%\s*to\s*(?<maximum>[\d.]+)%/gu,
         ],
       ].map(([product, pattern]) => ({
         product: String(product),
@@ -96,7 +96,7 @@ export const pdfSources: DirectSource[] = [
         rate: percentage(
           requiredMatch(
             text,
-            /variable interest rate for new and existing Boost loans is (?<rate>[\d.]+)%/u
+            /variable interest rate for new and existing Boost loans is (?<rate>[\d.]+)%/gu
           )[1] ?? ""
         ),
         termInMonths: null,
@@ -107,11 +107,11 @@ export const pdfSources: DirectSource[] = [
       for (const [product, pattern] of [
         [
           "Custom Star (Full Documentation)",
-          /Star \(Full Documentation\) loans is in the range of (?<rate>[\d.]+)% p\.a\. – (?<maximum>[\d.]+)% p\.a\. for new loans/u,
+          /Star \(Full Documentation\) loans is in the range of (?<rate>[\d.]+)% p\.a\. – (?<maximum>[\d.]+)% p\.a\. for new loans/gu,
         ],
         [
           "Custom Nova (Low Documentation)",
-          /Nova \(Low Documentation\) loans is in the range of (?<rate>[\d.]+)% p\.a\. – (?<maximum>[\d.]+)% p\.a\. for new loans/u,
+          /Nova \(Low Documentation\) loans is in the range of (?<rate>[\d.]+)% p\.a\. – (?<maximum>[\d.]+)% p\.a\. for new loans/gu,
         ],
       ] as const) {
         rates.push({
@@ -140,16 +140,16 @@ export const pdfSources: DirectSource[] = [
         const match = requiredMatch(
           text,
           product === "321 Loan"
-            ? /headline interest rate is (?<rate>[\d.]+)%/u
-            : /Interest Rate (?<rate>[\d.]+)% p\.a\./u
+            ? /headline interest rate is (?<rate>[\d.]+)%/gu
+            : /Interest Rate (?<rate>[\d.]+)% p\.a\./gu
         );
         const [, lvr] = requiredMatch(
           text,
-          /LVR Limit (?<lvr>.+?) Fixed or Floating/u
+          /LVR Limit (?<lvr>.+?) Fixed or Floating/gu
         );
         const [, score] = requiredMatch(
           text,
-          /Credit Score\*+ >(?<score>\d+)/u
+          /Credit Score\*+ >(?<score>\d+)/gu
         );
         return {
           product,
@@ -172,7 +172,7 @@ export const pdfSources: DirectSource[] = [
       const text = pdfText(pages, sourceUrl);
       const match = requiredMatch(
         text,
-        /Rates \(Fixed From\)(?<bridgeMin>[\d.]+)% - (?<bridgeMax>[\d.]+)% p\.a\.\*(?<landMin>[\d.]+)% - (?<landMax>[\d.]+)% p\.a\.\*/u
+        /Rates \(Fixed From\)(?<bridgeMin>[\d.]+)% - (?<bridgeMax>[\d.]+)% p\.a\.\*(?<landMin>[\d.]+)% - (?<landMax>[\d.]+)% p\.a\.\*/gu
       );
       if (!/Term3-18 months3 - 18 months/u.test(text)) {
         throw new Error("Xceda fixed-term range changed; review product terms");
