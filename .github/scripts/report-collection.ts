@@ -46,8 +46,8 @@ function code(value: string): string {
     .replaceAll(/[\r\n\t]/gu, " ")
     .replaceAll("`", "'")
     .replaceAll("@", "@\u200B")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
+    .replaceAll("<", "‹")
+    .replaceAll(">", "›")
     .replaceAll("|", "\\|")}\``;
 }
 
