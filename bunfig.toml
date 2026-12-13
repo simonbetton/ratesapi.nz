@@ -1,3 +1,5 @@
 [install]
 # Each workspace only sees the dependencies it declares.
 linker = "isolated"
+# Wait a week before resolving newly published versions.
+minimumReleaseAge = 604800
