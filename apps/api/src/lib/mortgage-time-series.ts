@@ -6,6 +6,7 @@ import {
   loadHistoricalData,
   loadTimeSeriesData,
 } from "./data-loader";
+import { filterDataByEntityId } from "./entity-time-series";
 import type { Database } from "./environment";
 import { termsOfUse } from "./terms-of-use";
 import { getCurrentTimestamp } from "./transforms";
@@ -87,7 +88,10 @@ async function getSingleDateTimeSeries(
     return errorResult(timeSeriesErrors.noSnapshotForDate(date));
   }
 
-  const filteredData = filterMortgageRates(historicalData, options);
+  const filteredData = filterByTerm(
+    filterDataByEntityId(historicalData, options.institutionId),
+    options.termInMonths
+  );
   const filterError = getSingleDateFilterError(filteredData, options, date);
 
   if (filterError) {
@@ -103,6 +107,8 @@ async function getDateRangeTimeSeries(
   startDate: string,
   endDate: string
 ): Promise<MortgageTimeSeriesResult> {
+  // A lender can appear on a later page or have no offers for this term.
+  let matchedInstitution = false;
   const { timeSeries, hasSnapshots } = await loadTimeSeriesData(
     "mortgage-rates",
     startDate,
@@ -110,16 +116,34 @@ async function getDateRangeTimeSeries(
     options.db,
     MortgageRates,
     availableDates,
-    hasFilters(options)
-      ? (snapshot) => {
-          const filtered = filterMortgageRates(snapshot, options);
-          return hasRangeMatch(filtered, options) ? filtered : null;
-        }
-      : undefined
+    (snapshot) => {
+      const byInstitution = filterDataByEntityId(
+        snapshot,
+        options.institutionId
+      );
+      if (options.institutionId && byInstitution.data.length === 0) {
+        return null;
+      }
+      matchedInstitution = true;
+      const filtered = filterByTerm(byInstitution, options.termInMonths);
+      return options.termInMonths && !hasMortgageRates(filtered)
+        ? null
+        : filtered;
+    }
   );
 
   if (!hasSnapshots) {
     return errorResult(timeSeriesErrors.noSnapshotInRange(startDate, endDate));
+  }
+
+  if (!matchedInstitution) {
+    return errorResult(
+      entityNotFoundError(
+        "institution",
+        listPath,
+        "No data found matching the specified institution"
+      )
+    );
   }
 
   if (Object.keys(timeSeries).length === 0) {
@@ -133,35 +157,6 @@ async function getDateRangeTimeSeries(
   }
 
   return successResult(timeSeries, availableDates);
-}
-
-function filterMortgageRates(
-  data: MortgageRates,
-  filters: MortgageFilters
-): MortgageRates {
-  const institutionFilteredData = filterByInstitution(
-    data,
-    filters.institutionId
-  );
-
-  return filterByTerm(institutionFilteredData, filters.termInMonths);
-}
-
-function filterByInstitution(
-  data: MortgageRates,
-  institutionId?: string
-): MortgageRates {
-  if (!institutionId) {
-    return data;
-  }
-
-  const normalizedInstitutionId = institutionId.toLowerCase();
-  return {
-    ...data,
-    data: data.data.filter(
-      (institution) => institution.id.toLowerCase() === normalizedInstitutionId
-    ),
-  };
 }
 
 function filterByTerm(
@@ -216,20 +211,8 @@ function getSingleDateFilterError(
   return null;
 }
 
-function hasRangeMatch(data: MortgageRates, filters: MortgageFilters): boolean {
-  if (filters.termInMonths) {
-    return hasMortgageRates(data);
-  }
-
-  return data.data.length > 0;
-}
-
 function hasMortgageRates(data: MortgageRates): boolean {
   return data.data.some((institution) => institution.products.length > 0);
-}
-
-function hasFilters(filters: MortgageFilters): boolean {
-  return Boolean(filters.institutionId || filters.termInMonths);
 }
 
 function parseTermInMonths(termInMonths?: string): number | undefined {

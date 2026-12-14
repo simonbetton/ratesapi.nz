@@ -7,20 +7,19 @@ export function isValidIsoDate(value: string): boolean {
     /^(?<yearValue>\d{4})-(?<monthValue>\d{2})-(?<dayValue>\d{2})$/u
   )?.groups;
 
-  if (!groups) {
+  if (!groups || groups.yearValue === "0000") {
     return false;
   }
 
   const year = Number(groups.yearValue);
   const month = Number(groups.monthValue);
   const day = Number(groups.dayValue);
-  const date = new Date(Date.UTC(year, month - 1, day));
+  // Date.UTC interprets 1–99 as 1901–1999. Set the literal year instead.
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
 
-  return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
-  );
+  // Reject overflows such as February 30, which Date rolls into March.
+  return date.toISOString().slice(0, 10) === value;
 }
 
 export const TermInMonthsParameter = t.String({

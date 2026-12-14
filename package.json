@@ -23,21 +23,30 @@
     "build": "bun run --filter '*' build",
     "deploy": "bun run --filter '*' deploy",
     "check": "bun run lint && bun run typecheck && bun run test",
-    "lint": "oxlint && oxfmt --check",
+    "lint": "oxlint && oxfmt --check && bun run lint:oracles",
+    "lint:oracles": "eslint --config eslint.oracle.config.mjs \"apps/api/test/**/*.oracle.ts\" \"apps/api/src/**/*.ts\"",
     "lint:fix": "oxlint --fix && oxfmt",
     "typecheck": "bun run --filter '*' typecheck",
     "test": "bun test",
+    "test:oracles": "node scripts/check-oracles.mjs",
     "doctor": "react-doctor",
     "prepare": "husky"
   },
   "devDependencies": {
+    "@babel/core": "^7",
+    "@babel/eslint-parser": "^7",
+    "@tanstack/eslint-plugin-oracles": "^0.0.1",
+    "@tanstack/oracles": "^0.0.7",
+    "eslint": "^9",
     "fallow": "^3.54.0",
+    "fast-check": "^4",
     "husky": "^9.1.7",
     "oxfmt": "^0.81.0",
     "oxlint": "^1.96.0",
     "react-doctor": "^0.9.23",
     "typescript": "catalog:",
-    "ultracite": "^8.3.2"
+    "ultracite": "^8.3.2",
+    "vitest": "^4.1"
   },
   "lint-staged": {
     "*.{js,jsx,mjs,ts,tsx,json,jsonc,css,md,mdx}": "ultracite fix"

@@ -712,7 +712,12 @@ describe("historical rate ranges", () => {
     );
   }
   test.each([
-    ["mortgage-rates", "institutionId", "institution:ANZ", "no_data"],
+    [
+      "mortgage-rates",
+      "institutionId",
+      "institution:ANZ",
+      "institution_not_found",
+    ],
     [
       "personal-loan-rates",
       "institutionId",

@@ -192,7 +192,7 @@ async function getDateRangeTimeSeries<
   );
 }
 
-function filterDataByEntityId<T extends EntityRates>(
+export function filterDataByEntityId<T extends EntityRates>(
   data: T,
   entityId?: string
 ): T {

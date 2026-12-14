@@ -60,6 +60,9 @@ jobs:
       - name: Run check
         run: bun run check
 
+      - name: Check historical rate oracles
+        run: bun run test:oracles
+
       # Exercise the production SQL runner on Linux, including oversized batches
       # and rollback. Uses a throwaway local database with no Cloudflare secrets.
       - name: Verify D1 persistence

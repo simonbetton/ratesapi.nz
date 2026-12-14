@@ -109,11 +109,12 @@ bun run --filter api scrape:local
 ### Checks
 
 ```bash
-bun run check   # Oxlint, Oxfmt, type checks, and Bun tests
-bun run build   # Builds each app the same way CI does
+bun run check          # Lint, formatting, type checks, and Bun tests
+bun run test:oracles   # Historical rates API laws and mutation report
+bun run build          # Builds each app the same way CI does
 ```
 
-Run `bun run check` before you open a pull request.
+Run `bun run check` and `bun run test:oracles` before you open a pull request. The [time-series oracle](apps/api/test/time-series.oracle.ts) runs on Node.js 24 with an in-memory SQLite database. The command fails if the API breaks a law. It also prints the path to a temporary report of changes the oracle did not catch. See [the four regressions and remaining gaps](docs/time-series-oracle.md) for examples.
 
 ## Deployment
 
