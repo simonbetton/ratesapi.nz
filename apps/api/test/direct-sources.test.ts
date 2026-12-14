@@ -8,7 +8,11 @@ import {
   collectDirectDataset,
   createSourceFetcher,
 } from "../bin/direct/collect";
-import { advertisedRate, percentage } from "../bin/direct/parsing";
+import {
+  advertisedRate,
+  percentage,
+  requiredMatch,
+} from "../bin/direct/parsing";
 import { publishDirectBatch, publishDirectDataset } from "../bin/direct/run";
 import { directSources, institutions } from "../bin/direct/sources";
 import type {
@@ -87,6 +91,32 @@ async function fixtureFetch(url: string): Promise<string> {
 }
 
 describe("direct source parsers", () => {
+  test.each([
+    ["mortgage-rates", "Home loans", 4, 8],
+    ["personal-loan-rates", "Unsecured loans", 10, undefined],
+    ["car-loan-rates", "Car loans", 8, 10],
+  ] as const)(
+    "Paraloan reads only the %s disclosure",
+    (dataset, label, rate, maximum) => {
+      const url = "https://www.paraloan.org.nz/costs-of-borrowing.htm";
+      const adapter = source(`paraloan-${dataset}`);
+      expect(adapter.urls).toEqual([url]);
+      const [observation] = adapter.parse(pages);
+      expect(observation).toMatchObject({ rate, sourceUrl: url });
+      expect(observation?.rateMaximum).toBe(maximum);
+      const missing = (pages.get(url) ?? "").replace(label, "Other loans");
+      expect(() => adapter.parse(new Map([[url, missing]]))).toThrow("found 0");
+    }
+  );
+
+  test("product labels are literal and require exactly one rate", () => {
+    const rate = / (?<value>[\d.]+)%/gu;
+    const text = "A+ 5% AA 6%";
+    expect(requiredMatch(text, rate, "A+")[1]).toBe("5");
+    expect(() => requiredMatch(text, rate, "A.")).toThrow("found 0");
+    expect(() => requiredMatch("A+ 5% A+ 7%", rate, "A+")).toThrow("found 2");
+  });
+
   test("Heartland collects both Tesla repayment plans without using default interest", async () => {
     const adapter = source("heartland-car");
     expect(adapter.parse(pages)).toMatchObject([
@@ -1465,7 +1495,10 @@ describe("document and expanded-source safeguards", () => {
       throw new Error("Bank of China must render its disclosure table");
     }
     const $ = load(pages.get(original) ?? "");
-    const ratePattern = new RegExp(readiness.rateTextPattern ?? "", "u");
+    const ratePattern = readiness.rateTextPattern;
+    if (!ratePattern) {
+      throw new Error("Expected a numeric cell pattern");
+    }
     expect(
       $(readiness.selector)
         .toArray()

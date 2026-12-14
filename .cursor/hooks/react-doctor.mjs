@@ -28,28 +28,19 @@ const shouldScan = (input) => {
 };
 
 const runReactDoctor = (outputPath) => {
-  // Each candidate is a single shell command string (not an args array):
-  // `shell: true` is required to run the Windows `.cmd` shims, and an args
-  // array with `shell: true` trips Node's DEP0190. A missing command exits
-  // 127 via a POSIX shell (no ENOENT error) and 9009 via cmd.exe, so fall
-  // through on those. The local bin is probed with existsSync (its `./`
-  // prefix form is not runnable by cmd.exe at all). With no runner found,
-  // exit 0 silently — stdout is parsed as the hook's JSON.
-  const localBin = process.platform === 'win32'
-    ? 'node_modules\\.bin\\react-doctor.cmd'
-    : './node_modules/.bin/react-doctor';
+  // Use Node directly so Windows does not need a shell to run a .cmd shim.
+  const localBin = join('node_modules', 'react-doctor', 'bin', 'react-doctor.js');
+  const args = ['--verbose', '--scope', 'changed', '--include-untracked', '--blocking', 'warning', '--no-score'];
   const commands = [
-    ...(existsSync(localBin)
-      ? [localBin + ' --verbose --scope changed --include-untracked --blocking warning --no-score']
-      : []),
-    'react-doctor --verbose --scope changed --include-untracked --blocking warning --no-score',
-    'pnpm dlx react-doctor@latest --verbose --scope changed --include-untracked --blocking warning --no-score',
-    'npx --yes react-doctor@latest --verbose --scope changed --include-untracked --blocking warning --no-score',
+    ...(existsSync(localBin) ? [[process.execPath, localBin]] : []),
+    ['react-doctor'],
+    ['pnpm', 'dlx', 'react-doctor@latest'],
+    ['npx', '--yes', 'react-doctor@latest'],
   ];
 
-  for (const command of commands) {
-    const result = spawnSync(command, { encoding: 'utf8', shell: true, maxBuffer: SPAWN_MAX_BUFFER_BYTES });
-    if (result.error?.code === 'ENOENT' || result.status === 127 || result.status === 9009) continue;
+  for (const [command, ...prefix] of commands) {
+    const result = spawnSync(command, [...prefix, ...args], { encoding: 'utf8', maxBuffer: SPAWN_MAX_BUFFER_BYTES });
+    if (result.error?.code === 'ENOENT') continue;
     try {
       writeFileSync(outputPath, (result.stdout || '') + (result.stderr || ''));
     } catch {}

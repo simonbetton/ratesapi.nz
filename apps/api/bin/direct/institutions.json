@@ -885,22 +885,22 @@
         "status": "active",
         "reason": "Current first-party disclosure mapped to a deterministic adapter; rate conditions and product coverage are validated before publication.",
         "legacyProducts": ["For people with physical disabilities....from"],
-        "sourceUrl": "https://www.paraloan.org.nz/26/costs-of-borrowing",
-        "reviewedAt": "2026-10-05"
+        "sourceUrl": "https://www.paraloan.org.nz/costs-of-borrowing.htm",
+        "reviewedAt": "2026-12-14"
       },
       "personal-loan-rates": {
         "status": "active",
         "reason": "Current first-party disclosure mapped to a deterministic adapter; rate conditions and product coverage are validated before publication.",
         "legacyProducts": ["For people with physical disabilities"],
-        "sourceUrl": "https://www.paraloan.org.nz/26/costs-of-borrowing",
-        "reviewedAt": "2026-10-05"
+        "sourceUrl": "https://www.paraloan.org.nz/costs-of-borrowing.htm",
+        "reviewedAt": "2026-12-14"
       },
       "car-loan-rates": {
         "status": "active",
         "reason": "Current first-party disclosure mapped to a deterministic adapter; rate conditions and product coverage are validated before publication.",
         "legacyProducts": ["For people with physical disabilities"],
-        "sourceUrl": "https://www.paraloan.org.nz/26/costs-of-borrowing",
-        "reviewedAt": "2026-10-05"
+        "sourceUrl": "https://www.paraloan.org.nz/costs-of-borrowing.htm",
+        "reviewedAt": "2026-12-14"
       }
     }
   },

@@ -131,7 +131,7 @@ function bnzMortgage(pages: ReadonlyMap<string, string>): Observation[] {
   }
   const better = requiredMatch(
     plainText(html),
-    /You could borrow up to \$80,000 at a (?<rate>[\d.]+)% p\.a\. fixed rate for (?<years>\d+) years/u
+    /You could borrow up to \$80,000 at a (?<rate>[\d.]+)% p\.a\. fixed rate for (?<years>\d+) years/gu
   );
   rates.push({
     product: "Better Future Home Loan",
@@ -185,7 +185,7 @@ function westpacMortgage(pages: ReadonlyMap<string, string>): Observation[] {
   }
   const offer = requiredMatch(
     plainText(page(pages, greater)),
-    /(?<rate>[\d.]+)% interest on up to \$50,000 for five years with a Westpac Greater Choices home loan\./u
+    /(?<rate>[\d.]+)% interest on up to \$50,000 for five years with a Westpac Greater Choices home loan\./gu
   );
   rates.push({
     product: "Greater Choices",
@@ -248,7 +248,7 @@ export const majorBankSources: DirectSource[] = [
         const text = plainText(page(pages, asbPersonal));
         const match = requiredMatch(
           text,
-          /Once approved, you will receive our fixed rate of (?<rate>[\d.]+)% p\.a\./u
+          /Once approved, you will receive our fixed rate of (?<rate>[\d.]+)% p\.a\./gu
         );
         if (
           !text.includes("Buy a new or used vehicle") ||

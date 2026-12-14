@@ -50,19 +50,19 @@ function rangeSource(
 const mtf =
   "https://www.mtf.co.nz/important-information/interest-rates-and-fees";
 const mtfSecured =
-  /against an asset, such as a vehicle, our interest rates range from (?<value>[\d.]+)% to (?<maximum>[\d.]+)% per year/iu;
+  /against an asset, such as a vehicle, our interest rates range from (?<value>[\d.]+)% to (?<maximum>[\d.]+)% per year/giu;
 const mtfUnsecured =
-  /Unsecured loans range from (?<value>[\d.]+)% to (?<maximum>[\d.]+)% per year/iu;
+  /Unsecured loans range from (?<value>[\d.]+)% to (?<maximum>[\d.]+)% per year/giu;
 const geneva = "https://www.genevafinance.co.nz/important-information";
 const genevaRange =
-  /Our annual interest rates range from (?<value>[\d.]+)% to (?<maximum>[\d.]+)% depending on your credit profile/iu;
+  /Our annual interest rates range from (?<value>[\d.]+)% to (?<maximum>[\d.]+)% depending on your credit profile/giu;
 const instant = "https://instantfinance.co.nz/key-information/rates-fees/";
 const instantRange =
-  /Instant Finance provides loans at an annual interest rate from (?<value>[\d.]+)% to (?<maximum>[\d.]+)% per annum/iu;
+  /Instant Finance provides loans at an annual interest rate from (?<value>[\d.]+)% to (?<maximum>[\d.]+)% per annum/giu;
 const avanti = "https://www.avantifinance.co.nz/rates-fees/";
 const aa = "https://www.aamoney.co.nz/our-pricing/";
 const futureRange =
-  /Our\s+interest\s+rates\s+are\s+fixed\s+and\s+range\s+from\s+(?<value>[\d.]+)%\s*–\s*(?<maximum>[\d.]+)%\s*p\.a\./iu;
+  /Our\s+interest\s+rates\s+are\s+fixed\s+and\s+range\s+from\s+(?<value>[\d.]+)%\s*–\s*(?<maximum>[\d.]+)%\s*p\.a\./giu;
 
 export const loanSources: DirectSource[] = [
   rangeSource(
@@ -79,7 +79,8 @@ export const loanSources: DirectSource[] = [
     {
       selector: "body",
       minimumRates: 1,
-      rateTextPattern: futureRange.source,
+      rateTextPattern:
+        /Our\s+interest\s+rates\s+are\s+fixed\s+and\s+range\s+from\s+[\d.]+%\s*–\s*[\d.]+%\s*p\.a\./u,
       cloudChallenge: true,
     }
   ),
@@ -92,7 +93,7 @@ export const loanSources: DirectSource[] = [
         product: "Personal Loan",
         plan: null,
         pattern:
-          /Our Personal Loan Interest Rates range from (?<value>[\d.]+)%\* to (?<maximum>[\d.]+)% for a Gilrose Personal Loan/iu,
+          /Our Personal Loan Interest Rates range from (?<value>[\d.]+)%\* to (?<maximum>[\d.]+)% for a Gilrose Personal Loan/giu,
         condition:
           "Lower rates apply for secured loans; standard fixed term rates depend on assessment.",
       },
@@ -108,7 +109,7 @@ export const loanSources: DirectSource[] = [
         product: "Personal loan",
         plan: null,
         pattern:
-          /personalised interest rates currently ranging from (?<value>[\d.]+)% up to (?<maximum>[\d.]+)% per annum/iu,
+          /personalised interest rates currently ranging from (?<value>[\d.]+)% up to (?<maximum>[\d.]+)% per annum/giu,
       },
     ]
   ),
@@ -121,7 +122,7 @@ export const loanSources: DirectSource[] = [
         product: "Personal Loan",
         plan: null,
         pattern:
-          /Our loans are based on an AIR of (?<value>[\d.]+)% - (?<maximum>[\d.]+)% subject to customer credit profile and security/iu,
+          /Our loans are based on an AIR of (?<value>[\d.]+)% - (?<maximum>[\d.]+)% subject to customer credit profile and security/giu,
       },
     ]
   ),
@@ -134,7 +135,7 @@ export const loanSources: DirectSource[] = [
         product: "Car Loan",
         plan: null,
         pattern:
-          /Our interest rates range from (?<value>[\d.]+)% to (?<maximum>[\d.]+)%/iu,
+          /Our interest rates range from (?<value>[\d.]+)% to (?<maximum>[\d.]+)%/giu,
       },
     ]
   ),
@@ -147,7 +148,7 @@ export const loanSources: DirectSource[] = [
         product: "Car Loan",
         plan: null,
         pattern:
-          /actual interest rate charged by Stadium Finance in any particular case will be in a range of (?<value>[\d.]+)% p\.a\. to (?<maximum>[\d.]+)% p\.a\./iu,
+          /actual interest rate charged by Stadium Finance in any particular case will be in a range of (?<value>[\d.]+)% p\.a\. to (?<maximum>[\d.]+)% p\.a\./giu,
       },
     ]
   ),
@@ -161,7 +162,7 @@ export const loanSources: DirectSource[] = [
           product: dataset === "car-loan-rates" ? "Car Loan" : "Personal Loan",
           plan: null,
           pattern:
-            /Our normal floating rates range from (?<value>[\d.]+)% p\.a variable to a maximum of (?<maximum>[\d.]+)% p\.a variable/iu,
+            /Our normal floating rates range from (?<value>[\d.]+)% p\.a variable to a maximum of (?<maximum>[\d.]+)% p\.a variable/giu,
         },
       ]
     )
@@ -173,7 +174,7 @@ export const loanSources: DirectSource[] = [
           dataset === "car-loan-rates" ? "Vehicle Loan" : "Personal Loan",
         plan: "Unsecured",
         pattern:
-          /Interest rate from²? (?<value>[\d.]+)% - (?<maximum>[\d.]+)% p\.a\./iu,
+          /Interest rate from²? (?<value>[\d.]+)% - (?<maximum>[\d.]+)% p\.a\./giu,
       },
     ])
   ),
@@ -201,7 +202,7 @@ export const loanSources: DirectSource[] = [
       product: "Car or Boat Loan",
       plan: "Secured",
       pattern:
-        /Our vehicle loan rates range from (?<value>[\d.]+)% p\.a\. to (?<maximum>[\d.]+)% p\.a\./iu,
+        /Our vehicle loan rates range from (?<value>[\d.]+)% p\.a\. to (?<maximum>[\d.]+)% p\.a\./giu,
     },
   ]),
   rangeSource("aa-money", "personal-loan-rates", aa, [
@@ -209,7 +210,7 @@ export const loanSources: DirectSource[] = [
       product: "Personal Loan",
       plan: null,
       pattern:
-        /Our personal loan rates range from (?<value>[\d.]+)% p\.a\. to (?<maximum>[\d.]+)% p\.a\./iu,
+        /Our personal loan rates range from (?<value>[\d.]+)% p\.a\. to (?<maximum>[\d.]+)% p\.a\./giu,
     },
   ]),
   rangeSource("avanti-finance", "car-loan-rates", avanti, [
@@ -217,7 +218,7 @@ export const loanSources: DirectSource[] = [
       product: "Car Loans",
       plan: "Secured",
       pattern:
-        /Auto Loan Interest Rates Secured fixed interest rates between: (?<value>[\d.]+)%\s*–\s*(?<maximum>[\d.]+)%/iu,
+        /Auto Loan Interest Rates Secured fixed interest rates between: (?<value>[\d.]+)%\s*–\s*(?<maximum>[\d.]+)%/giu,
     },
   ]),
   rangeSource("avanti-finance", "personal-loan-rates", avanti, [
@@ -225,7 +226,7 @@ export const loanSources: DirectSource[] = [
       product: "Personal Loan",
       plan: "Unsecured",
       pattern:
-        /Personal Loan Interest Rates Unsecured fixed interest rates between: (?<value>[\d.]+)%\s*–\s*(?<maximum>[\d.]+)%/iu,
+        /Personal Loan Interest Rates Unsecured fixed interest rates between: (?<value>[\d.]+)%\s*–\s*(?<maximum>[\d.]+)%/giu,
     },
   ]),
   rangeSource(
@@ -237,7 +238,7 @@ export const loanSources: DirectSource[] = [
         product: "Vehicle finance",
         plan: "Secured",
         pattern:
-          /Our interest rates range between (?<value>[\d.]+)%pa to (?<maximum>[\d.]+)%pa/iu,
+          /Our interest rates range between (?<value>[\d.]+)%pa to (?<maximum>[\d.]+)%pa/giu,
       },
     ]
   ),
@@ -250,7 +251,7 @@ export const loanSources: DirectSource[] = [
         product: "Personal Loan",
         plan: "Unsecured",
         pattern:
-          /competitive personal loan rates with fixed interest rates from (?<value>[\d.]+)% to (?<maximum>[\d.]+)% p\.a\./iu,
+          /competitive personal loan rates with fixed interest rates from (?<value>[\d.]+)% to (?<maximum>[\d.]+)% p\.a\./giu,
       },
     ]
   ),
@@ -263,7 +264,7 @@ export const loanSources: DirectSource[] = [
         product: "Personal Loan",
         plan: null,
         pattern:
-          /Annual Interest Rate \(AIR\)\s*[+−-]*\s*This is set between (?<value>[\d.]+)% and (?<maximum>[\d.]+)% depending on your client rating/iu,
+          /Annual Interest Rate \(AIR\)\s*[+−-]*\s*This is set between (?<value>[\d.]+)% and (?<maximum>[\d.]+)% depending on your client rating/giu,
       },
     ]
   ),
@@ -276,7 +277,7 @@ export const loanSources: DirectSource[] = [
         product: "Personal Loans",
         plan: "Secured",
         pattern:
-          /Loan Type Minimum Rate Maximum Rate Secured Loan (?<value>[\d.]+)% (?<maximum>[\d.]+)%/iu,
+          /Loan Type Minimum Rate Maximum Rate Secured Loan (?<value>[\d.]+)% (?<maximum>[\d.]+)%/giu,
       },
     ]
   ),
@@ -290,24 +291,24 @@ export const loanSources: DirectSource[] = [
       const text = plainText(page(pages, url));
       const range = requiredMatch(
         text,
-        /Our interest rates range from (?<value>[\d.]+)% p\.a\. to (?<maximum>[\d.]+)% p\.a\./iu
+        /Our interest rates range from (?<value>[\d.]+)% p\.a\. to (?<maximum>[\d.]+)% p\.a\./giu
       );
       const tesla =
         requiredMatch(
           text,
-          /Tesla Loan rates, fees and terms Rates (?<rates>.*?) Default interest rates/iu
+          /Tesla Loan rates, fees and terms Rates (?<rates>.*?) Default interest rates/giu
         )[1] ?? "";
       const teslaPlans = [
         {
           plan: "Principal and interest (P&I)",
           pattern:
-            /Principal and interest \(P&I\) interest rate is (?<value>[\d.]+)%\s*p\.a\.? and is fixed/iu,
+            /Principal and interest \(P&I\) interest rate is (?<value>[\d.]+)%\s*p\.a\.? and is fixed/giu,
         },
         {
           plan: "Guaranteed Future Value (GFV)",
           // The current disclosure misspells "Guaranteed" as "Guranteed".
           pattern:
-            /Gu(?:a)?ranteed Future Value \(GFV\) interest rate is (?<value>[\d.]+)%\s*p\.a\.? and is fixed/iu,
+            /Gu(?:a)?ranteed Future Value \(GFV\) interest rate is (?<value>[\d.]+)%\s*p\.a\.? and is fixed/giu,
         },
       ];
       return [
@@ -343,24 +344,20 @@ export const loanSources: DirectSource[] = [
         {
           product: "Near Prime",
           contract: "First Mortgage Property Loan – Near Prime",
+          pattern:
+            /[“"]First Mortgage Property Loan – Near Prime[”"], your variable base rate is (?<rate>[\d.]+)% p\.a\./giu,
         },
         {
           product: "First Mortgage Property Loan",
           contract: "First Mortgage Property Loan",
+          pattern:
+            /[“"]First Mortgage Property Loan[”"], your variable base rate is (?<rate>[\d.]+)% p\.a\./giu,
         },
-      ].map(({ product, contract }) => ({
+      ].map(({ product, contract, pattern }) => ({
         product,
         termInMonths: null,
         sourceUrl: avanti,
-        rate: percentage(
-          requiredMatch(
-            text,
-            new RegExp(
-              `[“"]${contract}[”"], your variable base rate is ([\\d.]+)% p\\.a\\.`,
-              "iu"
-            )
-          )[1] ?? ""
-        ),
+        rate: percentage(requiredMatch(text, pattern)[1] ?? ""),
         condition: `Base variable rate for contracts labelled “${contract}”; borrower-specific margins may apply.`,
       }));
     },

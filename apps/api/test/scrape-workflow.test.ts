@@ -104,8 +104,8 @@ describe("scheduled collection isolation", () => {
     ).toEqual(["publish"]);
   });
   test("failed dataset jobs keep separate diagnostic artifacts", () => {
-    const upload = workflow.jobs.collect?.steps.find(
-      (step) => step.uses === "actions/upload-artifact@v7"
+    const upload = workflow.jobs.collect?.steps.find((step) =>
+      /^actions\/upload-artifact@[a-f0-9]{40}$/u.test(step.uses ?? "")
     );
     expect(upload?.if).toBe("always()");
     expect(upload?.with?.name).toContain("${{ matrix.dataset }}");

@@ -17,14 +17,14 @@ export const finalSources: DirectSource[] = [
         selector: "p",
         minimumRates: 1,
         rateTextPattern:
-          "Our\\s+interest\\s+rates\\s+are\\s+floating\\s+and\\s+currently\\s+start\\s+at\\s+\\d+(?:\\.\\d+)?%",
+          /Our\s+interest\s+rates\s+are\s+floating\s+and\s+currently\s+start\s+at\s+\d+(?:\.\d+)?%/u,
         cloudChallenge: true,
       },
     },
     parse(pages) {
       const match = requiredMatch(
         plainText(page(pages, midlands)),
-        /What interest rate do you charge borrowers\? Our interest rates are floating and currently start at (?<rate>[\d.]+)% per annum/u
+        /What interest rate do you charge borrowers\? Our interest rates are floating and currently start at (?<rate>[\d.]+)% per annum/gu
       );
       return [
         {
@@ -47,7 +47,7 @@ export const finalSources: DirectSource[] = [
     parse(pages) {
       const match = requiredMatch(
         plainText(page(pages, nzvf)),
-        /When New Zealand Vehicle Finance arranges vehicle or personal finance for you, it will fall within a fixed interest rate range of (?<rate>[\d.]+)% and (?<maximum>[\d.]+)%/u
+        /When New Zealand Vehicle Finance arranges vehicle or personal finance for you, it will fall within a fixed interest rate range of (?<rate>[\d.]+)% and (?<maximum>[\d.]+)%/gu
       );
       return [
         {

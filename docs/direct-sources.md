@@ -76,7 +76,7 @@ A = active adapter; X = reviewed exclusion; — = not listed in this catalogue. 
 | Indi | A | — | — | — | [Source](https://indi.nz/) |
 | Liberty Financial | A | — | — | — | [Source](https://www.libfin.co.nz/home-loans) |
 | Midlands Mortgage Trust | A | — | — | — | [Source](https://investmidlands.co.nz/faqs/) |
-| Paraloan | A | A | A | — | [Source](https://www.paraloan.org.nz/26/costs-of-borrowing) |
+| Paraloan | A | A | A | — | [Source](https://www.paraloan.org.nz/costs-of-borrowing.htm) |
 | Pepper Money | A | — | — | — | [Source](https://adviser.peppermoney.co.nz/home-loans) |
 | Resimac | A | — | — | — | [Source](https://www.resimac.co.nz/home-loans/rates-all) |
 | Simplicity | A | — | — | — | [Source](https://simplicity.kiwi/simplicity-first-home-loans) |

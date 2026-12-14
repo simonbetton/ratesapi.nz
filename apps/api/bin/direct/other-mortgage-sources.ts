@@ -31,11 +31,11 @@ export const otherMortgageSources: DirectSource[] = [
       const section =
         requiredMatch(
           text,
-          /Home Loan Standard rate (?<section>.+?) Loan for professionals/u
+          /Home Loan Standard rate (?<section>.+?) Loan for professionals/gu
         )[1] ?? "";
       const floating = requiredMatch(
         section,
-        /subject to change:\s*(?<rate>[\d.]+)% p\.a\. Floating/u
+        /subject to change:\s*(?<rate>[\d.]+)% p\.a\. Floating/gu
       );
       const matches = requireCount(
         [
@@ -244,10 +244,8 @@ export const otherMortgageSources: DirectSource[] = [
           rate: percentage(
             requiredMatch(
               text,
-              new RegExp(
-                `Specialist Clear ${doc} Doc 24 month fixed rate of ([\\d.]+)%`,
-                "u"
-              )
+              / Doc 24 month fixed rate of (?<rate>[\d.]+)%/gu,
+              `Specialist Clear ${doc}`
             )[1] ?? ""
           ),
           termInMonths: 24,

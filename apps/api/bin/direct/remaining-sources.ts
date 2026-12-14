@@ -32,7 +32,7 @@ export const remainingSources: DirectSource[] = [
       $("script, style, nav, footer").remove();
       const match = requiredMatch(
         $("body").text().replaceAll(/\s+/gu, " "),
-        /your indi floating rate\s*(?<rate>[\d.]+)\s*%/iu
+        /your indi floating rate\s*(?<rate>[\d.]+)\s*%/giu
       );
       return [
         {
@@ -56,10 +56,8 @@ export const remainingSources: DirectSource[] = [
       return ["Prime", "Near Prime", "Specialist"].map((product) => {
         const match = requiredMatch(
           text,
-          new RegExp(
-            `Pepper ${product} home loan floating interest rates range from ([\\d.]+) – ([\\d.]+)%`,
-            "u"
-          )
+          / home loan floating interest rates range from (?<rate>[\d.]+) – (?<maximum>[\d.]+)%/gu,
+          `Pepper ${product}`
         );
         return {
           product,
@@ -191,7 +189,8 @@ export const remainingSources: DirectSource[] = [
         const purpose = dataset === "car-loan-rates" ? "Auto" : "Personal";
         const match = requiredMatch(
           plainText(page(pages, financeDirect)),
-          new RegExp(`${purpose} Finance from ([\\d.]+)%`, "u")
+          / Finance from (?<rate>[\d.]+)%/gu,
+          purpose
         );
         return [
           {
@@ -220,10 +219,8 @@ export const remainingSources: DirectSource[] = [
       return ["Secured", "Unsecured"].flatMap((plan) => {
         const match = requiredMatch(
           text,
-          new RegExp(
-            `${plan} personal loan rates Risk Grade Tier 1 Tier 2 Tier 3 Interest rate p.a. ([\\d.]+)% ([\\d.]+)% ([\\d.]+)%`,
-            "u"
-          )
+          / personal loan rates Risk Grade Tier 1 Tier 2 Tier 3 Interest rate p\.a\. (?<one>[\d.]+)% (?<two>[\d.]+)% (?<three>[\d.]+)%/gu,
+          plan
         );
         return [1, 2, 3].map((tier) => ({
           product: `Personal Loan — Tier ${tier}`,
@@ -246,14 +243,15 @@ export const remainingSources: DirectSource[] = [
       [fhlHome]: {
         selector: "body",
         minimumRates: 1,
-        rateTextPattern: String.raw`Vehicle\s+Finance[\s\S]*?Interest\s+rates\s+from\s+[\d.]+%`,
+        rateTextPattern:
+          /Vehicle\s+Finance[\s\S]*?Interest\s+rates\s+from\s+[\d.]+%/u,
         cloudChallenge: true,
       },
     },
     parse(pages) {
       const match = requiredMatch(
         plainText(page(pages, fhlHome)),
-        /Vehicle Finance Finance your vehicle with us today.+?Interest rates from (?<rate>[\d.]+)%/u
+        /Vehicle Finance Finance your vehicle with us today.+?Interest rates from (?<rate>[\d.]+)%/gu
       );
       return [
         {
@@ -280,10 +278,9 @@ export const remainingSources: DirectSource[] = [
         const section =
           requiredMatch(
             text,
-            new RegExp(
-              `${product} (?:Annual interest rates|Interest rates) (.+?)${product} Default`,
-              "u"
-            )
+            product === "Q Mastercard"
+              ? /Q Mastercard (?:Annual interest rates|Interest rates) (?<section>.+?)Q Mastercard Default/gu
+              : /Q Card (?:Annual interest rates|Interest rates) (?<section>.+?)Q Card Default/gu
           )[1] ?? "";
         const cash = /Cash Advance Interest Rate (?<rate>[\d.]+)%/u.exec(
           section
@@ -293,13 +290,13 @@ export const remainingSources: DirectSource[] = [
           rate: percentage(
             requiredMatch(
               section,
-              /Standard Interest Rate (?:Our Standard Interest Rate is )?(?<rate>[\d.]+)%/u
+              /Standard Interest Rate (?:Our Standard Interest Rate is )?(?<rate>[\d.]+)%/gu
             )[1] ?? ""
           ),
           primaryFeeNZD: Number(
             requiredMatch(
               section,
-              /Account Fee An annual fee of \$(?<fee>[\d.]+)/u
+              /Account Fee An annual fee of \$(?<fee>[\d.]+)/gu
             )[1]
           ),
           ...(cash ? { cashAdvanceRate: percentage(cash[1] ?? "") } : {}),

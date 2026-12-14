@@ -571,7 +571,7 @@ test.describe("real Chromium transport", () => {
         {
           selector: "table td",
           minimumRates: 2,
-          rateTextPattern: "^\\d+(?:\\.\\d+)?\\*?$",
+          rateTextPattern: /^\d+(?:\.\d+)?\*?$/u,
         },
         5000
       );
@@ -594,7 +594,7 @@ setTimeout(() => {
     const invalid = await fixtureBrowser("<p>Unavailable. Example: 99%</p>");
     const links = {
       responseType: "links" as const,
-      linkTextPattern: "^Residential Mortgage Interest Rates \\(\\d{8}\\)",
+      linkTextPattern: /^Residential Mortgage Interest Rates \(\d{8}\)/u,
     };
     const transport = createCollectionTransport([], {
       mode: "local",
