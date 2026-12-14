@@ -84,20 +84,21 @@ export function termMonths(text: string): number | null {
   return Number(match[1]) * (/year/iu.test(text) ? 12 : 1);
 }
 
-export function requiredMatch(text: string, pattern: RegExp): RegExpExecArray {
-  const matches = [
-    ...text.matchAll(
-      new RegExp(pattern.source, `${pattern.flags.replace("g", "")}g`)
-    ),
-  ];
-  if (matches.length !== 1) {
+/** Use a global pattern so duplicate matches are rejected. Product labels are literal. */
+export function requiredMatch(
+  text: string,
+  pattern: RegExp,
+  prefix = ""
+): RegExpExecArray {
+  const matches = [...text.matchAll(pattern)];
+  const candidates = prefix
+    ? matches.filter((match) => text.endsWith(prefix, match.index))
+    : matches;
+  const [match] = candidates;
+  if (!match || candidates.length !== 1) {
     throw new Error(
-      `Expected one match for ${pattern}, found ${matches.length}`
+      `Expected one match for ${prefix}${pattern}, found ${candidates.length}`
     );
-  }
-  const [match] = matches;
-  if (!match) {
-    throw new Error(`No match for ${pattern}`);
   }
   return match;
 }
@@ -110,13 +111,19 @@ export function page(pages: ReadonlyMap<string, string>, url: string): string {
   return html;
 }
 
-export function matchingTable(html: string, pattern: RegExp): string[][] {
+export function matchingTable(
+  html: string,
+  pattern: RegExp | string
+): string[][] {
   const $ = load(html);
   const matches = $("table")
     .toArray()
-    .filter((table) =>
-      pattern.test($(table).text().replaceAll(/\s+/gu, " ").trim())
-    );
+    .filter((table) => {
+      const text = $(table).text().replaceAll(/\s+/gu, " ").trim();
+      return typeof pattern === "string"
+        ? text.startsWith(pattern)
+        : pattern.test(text);
+    });
   if (matches.length !== 1) {
     throw new Error(
       `Expected one table matching ${pattern}, found ${matches.length}`

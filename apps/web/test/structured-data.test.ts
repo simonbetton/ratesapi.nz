@@ -98,7 +98,7 @@ describe("homepage JSON-LD", () => {
     );
   });
 
-  test("describes the organization with its founder and a contact point", () => {
+  test("describes the organization with its founder, operating location, and contact point", () => {
     const organization = nodeOfType(
       homepageStructuredData(facts),
       "Organization"
@@ -107,7 +107,13 @@ describe("homepage JSON-LD", () => {
       name: "Rates API",
       url: "https://www.ratesapi.nz/",
       founder: { "@id": "https://www.ratesapi.nz/#publisher" },
+      keywords: "New Zealand interest rates",
       sameAs: ["https://github.com/simonbetton/ratesapi.nz"],
+      address: {
+        "@type": "PostalAddress",
+        addressLocality: "Auckland",
+        addressCountry: "NZ",
+      },
       logo: { url: "https://www.ratesapi.nz/icon-512.png" },
       contactPoint: {
         "@type": "ContactPoint",

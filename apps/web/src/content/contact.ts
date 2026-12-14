@@ -9,7 +9,7 @@ export const contactPage: ContentPage = {
   description:
     "How to report a problem, an incorrect rate, or a security issue with Rates API, and how to ask a question or suggest a change.",
   lede: [
-    "Rates API is an open-source project run by one developer. GitHub is the way to reach the project: issues are public, so other users can find the answers too.",
+    "Rates API is an open-source project run from Auckland, New Zealand. GitHub is the way to reach the project: issues are public, so other users can find the answers too.",
   ],
   blocks: [
     { kind: "heading", text: "Report a problem or an incorrect rate" },

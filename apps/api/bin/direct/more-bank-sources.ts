@@ -86,7 +86,7 @@ export const moreBankSources: DirectSource[] = [
             Number(
               requiredMatch(
                 text,
-                /Individual account fee \(every 6 months\)\s*\$(?<fee>[\d.]+)/u
+                /Individual account fee \(every 6 months\)\s*\$(?<fee>[\d.]+)/gu
               )[1]
             ) * 2,
           sourceUrl: asb,
@@ -137,13 +137,13 @@ export const moreBankSources: DirectSource[] = [
             Number(
               requiredMatch(
                 tableValue(rows, /^Account fee/u, i + 1),
-                /^\$(?<fee>[\d.]+)\s*half-yearly$/u
+                /^\$(?<fee>[\d.]+)\s*half-yearly$/gu
               )[1]
             ) * 2,
           interestFreePeriodInMonths: Number(
             requiredMatch(
               tableValue(rows, /^Interest free days/u, i + 1),
-              /^Up to (?<days>\d+)$/u
+              /^Up to (?<days>\d+)$/gu
             )[1]
           ),
           sourceUrl: bnz,
@@ -158,7 +158,7 @@ export const moreBankSources: DirectSource[] = [
           Number(
             requiredMatch(
               tableValue(old, /^Account fee/u),
-              /^\$(?<fee>[\d.]+)\s*half-yearly$/u
+              /^\$(?<fee>[\d.]+)\s*half-yearly$/gu
             )[1]
           ) * 2,
         sourceUrl: bnzOld,
@@ -181,12 +181,12 @@ export const moreBankSources: DirectSource[] = [
       const purchases =
         requiredMatch(
           text,
-          /Purchase rates\s*Rate\s*(?<rows>.+?) Cash advance rates\s*Rate/u
+          /Purchase rates\s*Rate\s*(?<rows>.+?) Cash advance rates\s*Rate/gu
         )[1] ?? "";
       const cash =
         requiredMatch(
           text,
-          /Cash advance rates\s*Rate\s*(?<rows>.+?) More about cash advance rates/u
+          /Cash advance rates\s*Rate\s*(?<rows>.+?) More about cash advance rates/gu
         )[1] ?? "";
       const koru = purchases.includes("Westpac Koru Mastercard®");
       const rewardsName = koru ? "Koru" : "Airpoints";
@@ -219,19 +219,13 @@ export const moreBankSources: DirectSource[] = [
       ];
       requireCount([...purchases.matchAll(/[\d.]+% p\.a\./gu)], 7);
       requireCount([...cash.matchAll(/[\d.]+% p\.a\./gu)], 7);
-      return names.map((product, index) => ({
-        product,
+      return labels.map((label, index) => ({
+        product: names[index] ?? label,
         rate: percentage(
-          requiredMatch(
-            purchases,
-            new RegExp(`${labels[index]}\\s*([\\d.]+)%`, "u")
-          )[1] ?? ""
+          requiredMatch(purchases, /\s*(?<rate>[\d.]+)%/gu, label)[1] ?? ""
         ),
         cashAdvanceRate: percentage(
-          requiredMatch(
-            cash,
-            new RegExp(`${labels[index]}\\s*([\\d.]+)%`, "u")
-          )[1] ?? ""
+          requiredMatch(cash, /\s*(?<rate>[\d.]+)%/gu, label)[1] ?? ""
         ),
         primaryFeeNZD: Number(
           requiredMatch(
@@ -240,7 +234,7 @@ export const moreBankSources: DirectSource[] = [
               .next("section")
               .text()
               .replaceAll(/\s+/gu, " "),
-            /Annual account fee\s*\$(?<fee>[\d.]+)/u
+            /Annual account fee\s*\$(?<fee>[\d.]+)/gu
           )[1]
         ),
         sourceUrl: westpac,
@@ -255,13 +249,13 @@ export const moreBankSources: DirectSource[] = [
     browser: {
       [boc]: {
         responseType: "links",
-        linkTextPattern: "^Residential Mortgage Interest Rates \\(\\d{8}\\)",
+        linkTextPattern: /^Residential Mortgage Interest Rates \(\d{8}\)/u,
       },
     },
     discoveredBrowser: {
       selector: "table td",
       minimumRates: 18,
-      rateTextPattern: "^\\d+(?:\\.\\d+)?\\*?$",
+      rateTextPattern: /^\d+(?:\.\d+)?\*?$/u,
     },
     discover: (pages) => [bankOfChinaPage(pages)],
     parse(pages) {
@@ -276,26 +270,37 @@ export const moreBankSources: DirectSource[] = [
         "Plus Home Loan",
         "Plus Offset Home Loan",
       ];
-      return requireCount(rows.slice(1), 4).flatMap((row, index) =>
-        requireCount(row, 9)
+      const productRows = requireCount(rows.slice(1), products.length);
+      return products.flatMap((product) => {
+        const row = productRows.find(
+          ([name]) =>
+            name?.startsWith(product) &&
+            /^ Interest Rate \(%\s*p\.a\.\)\s*\*?$/u.test(
+              name.slice(product.length)
+            )
+        );
+        if (!row) {
+          throw new Error(`Missing Bank of China mortgage row for ${product}`);
+        }
+        return requireCount(row, 9)
           .slice(1)
           .flatMap((value, i) =>
             value === "n/a"
               ? []
               : [
                   {
-                    product: products[index] ?? "",
+                    product,
                     rate: percentage(value),
                     termInMonths: terms[i],
                     sourceUrl,
                     condition:
-                      index === 1
+                      product === "Special"
                         ? "Minimum 20% equity and $500,000 lending; subject to credit assessment."
                         : "Bank of China lending criteria, minimum loan amounts and fees apply.",
                   },
                 ]
-          )
-      );
+          );
+      });
     },
   },
 ];

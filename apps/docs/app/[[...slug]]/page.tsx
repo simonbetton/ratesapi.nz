@@ -43,11 +43,7 @@ export default async function Page({ params }: PageProps) {
 
   return (
     <DocsPage toc={page.data.toc}>
-      <script
-        type="application/ld+json"
-        // oxlint-disable-next-line react/no-danger -- JSON-LD must be inline, and getDocsJsonLd escapes "<".
-        dangerouslySetInnerHTML={{ __html: getDocsJsonLd(page) }}
-      />
+      <script type="application/ld+json">{getDocsJsonLd(page)}</script>
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription>{page.data.description}</DocsDescription>
       <a

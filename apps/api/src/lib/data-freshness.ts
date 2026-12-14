@@ -46,6 +46,9 @@ async function selectFreshnessRows(db: Database) {
       .all();
     return result.results;
   } catch (error) {
+    if (!isMissingLastChecked(error)) {
+      throw error;
+    }
     // A database that bin/migrate-d1.ts has not migrated has no
     // last_checked column. It can still give the time of the last change.
     log.warn({ error }, "Unable to read last_checked, using last_updated only");
@@ -56,6 +59,23 @@ async function selectFreshnessRows(db: Database) {
       .all();
     return result.results;
   }
+}
+
+function isMissingLastChecked(error: unknown): boolean {
+  const seen = new Set<unknown>();
+  let cause = error;
+  while (cause && !seen.has(cause)) {
+    const message = cause instanceof Error ? cause.message : cause;
+    if (
+      typeof message === "string" &&
+      /\bno such column:\s*last_checked(?:\s|:|$)/iu.test(message)
+    ) {
+      return true;
+    }
+    seen.add(cause);
+    cause = cause instanceof Error ? cause.cause : undefined;
+  }
+  return false;
 }
 
 function isStale(lastChecked: string | null, now: number): boolean | null {

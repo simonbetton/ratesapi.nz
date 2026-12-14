@@ -112,6 +112,8 @@ Coverage states: active, excluded (reviewed evidence required), or pending. Coll
 
 Invariants: previews never persist; an incomplete institution never replaces its stored row; removals need reviewed exclusions/product decisions; duplicates fail closed; partial publication preserves the previous complete-check time and model `lastUpdated`; complete unchanged checks advance only freshness; independent categories continue after a failure. There is at most one snapshot per UTC day per dataset; history and latest must contain the same payload after a changed save. Revision ownership and strictly increasing collection-start times protect both changed saves and complete unchanged checks. Partial unchanged checks do not claim a revision because they change neither data nor freshness.
 
+A batch records its start time before opening the shared transport. Every category uses that time for `checkedAt`, including when it reports a failure. A later category can reuse a page fetched for an earlier one, so the batch start time lets the publisher reject the cached observation if another collection has since published newer data. The UTC publication day determines the historical snapshot key.
+
 | From | Event / guard | To / effect |
 | --- | --- | --- |
 | Collected | No publishable rows, outages only | Unchanged; warn; preserve freshness |

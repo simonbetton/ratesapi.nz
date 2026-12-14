@@ -28,6 +28,7 @@ import {
   formatAdvertisedRate,
   formatRate,
   hasValue,
+  historyPointLabel,
   historySeries,
   lowestKeys,
   providerRanking,
@@ -44,12 +45,6 @@ const updatedFormat = new Intl.DateTimeFormat("en-NZ", {
   dateStyle: "medium",
   timeStyle: "short",
   timeZone: "Pacific/Auckland",
-});
-const dayFormat = new Intl.DateTimeFormat("en-NZ", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
 });
 const monthFormat = new Intl.DateTimeFormat("en-NZ", {
   month: "short",
@@ -336,7 +331,7 @@ function ExplorerFilters({
               value={filters.term}
             >
               <option value="">All terms</option>
-              {mortgageTerms.map(({ term }) => (
+              {mortgageTerms.map((term) => (
                 <option key={term} value={term}>
                   {term}
                 </option>
@@ -486,7 +481,7 @@ function TermCurveCard({
   const curve = termCurve(filterRows(rows, { ...filters, term: "" }));
   return (
     <ChartCard
-      subtitle="Lowest and median rate for each term, floating first"
+      subtitle="Lowest and median rates for floating and standard fixed terms"
       title="Rates across terms"
     >
       <LineChart
@@ -507,7 +502,7 @@ function TermCurveCard({
           },
         ]}
         ticks={curve.map((point) => point.short)}
-        title="Lowest and median mortgage rate for each term"
+        title="Lowest and median mortgage rates for floating and standard fixed terms"
       />
     </ChartCard>
   );
@@ -519,9 +514,8 @@ function historyTerm(category: Category, filters: RateFilters) {
 
 function historySubtitle(category: Category, filters: RateFilters) {
   const term = historyTerm(category, filters);
-  return term
-    ? `Lowest and median ${term} rate, one stored snapshot a month`
-    : "Lowest and median rate, one stored snapshot a month";
+  const rates = term ? `${term} rates` : "rates";
+  return `Lowest and median ${rates}, sampled monthly from the latest snapshot on or before each date`;
 }
 
 function HistoryCard({
@@ -533,8 +527,8 @@ function HistoryCard({
   filters: RateFilters;
   latestDate: string;
 }) {
-  const [attempt, setAttempt] = useState(0);
-  const result = use(loadHistory(category, latestDate, attempt));
+  const [, setAttempt] = useState(0);
+  const result = use(loadHistory(category, latestDate));
   const term = historyTerm(category, filters);
   const subtitle = historySubtitle(category, filters);
 
@@ -544,7 +538,10 @@ function HistoryCard({
         <p className="chart-empty">{result.message}</p>
         <button
           className="explorer-button"
-          onClick={() => setAttempt((current) => current + 1)}
+          onClick={() => {
+            void loadHistory(category, latestDate, { retry: true });
+            setAttempt((current) => current + 1);
+          }}
           type="button"
         >
           <RotateCw aria-hidden="true" size={14} />
@@ -554,14 +551,15 @@ function HistoryCard({
     );
   }
 
-  const points = historySeries(result.value, { ...filters, term });
+  const { snapshots, storedDays } = result.value;
+  const points = historySeries(snapshots, { ...filters, term });
   if (points.length < 2) {
     return (
       <ChartCard subtitle={subtitle} title="12-month history">
         <p className="chart-empty">
-          This dataset has{" "}
-          {points.length === 1 ? "one snapshot" : "no snapshots"} so far.
-          History appears once the API has stored more.
+          This dataset has {storedDays} stored{" "}
+          {storedDays === 1 ? "day" : "days"}. The chart needs at least two
+          monthly samples.
         </p>
       </ChartCard>
     );
@@ -571,7 +569,7 @@ function HistoryCard({
   return (
     <ChartCard subtitle={subtitle} title="12-month history">
       <LineChart
-        labels={dates.map((date) => dayFormat.format(date))}
+        labels={points.map(historyPointLabel)}
         minTickSpacing={76}
         positions={dates.map((date) => date.getTime())}
         series={[

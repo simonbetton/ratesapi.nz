@@ -107,10 +107,10 @@
     "datasets": {
       "mortgage-rates": {
         "status": "active",
-        "reason": "Live Chromium rendering verified; deterministic parser and hydration checks use only institution pages.",
+        "reason": "Published first-party home loan table verified in the delivered HTML; the parser requires all terms and products.",
         "legacyProducts": ["TotalMoney", "Standard", "Better Future Home Loan"],
         "sourceUrl": "https://www.bnz.co.nz/personal-banking/home-loans/compare-bnz-home-loan-rates",
-        "reviewedAt": "2026-10-05"
+        "reviewedAt": "2026-12-08"
       },
       "personal-loan-rates": {
         "status": "active",
@@ -445,7 +445,14 @@
           "Choices Everyday"
         ],
         "sourceUrl": "https://www.westpac.co.nz/home-loans-mortgages/interest-rates/",
-        "reviewedAt": "2026-10-05"
+        "reviewedAt": "2026-12-05",
+        "productDecisions": {
+          "Special": {
+            "replacements": ["Choices Fixed"],
+            "reason": "Westpac moved to one advertised fixed rate card on 3 December 2026. The obsolete Special product is replaced by Choices Fixed; Standard remains for the Choices Floating base rate.",
+            "sourceUrl": "https://www.westpac.co.nz/about-us/media/westpac-nz-simplifies-home-loan-process-by-offering-a-single-set-of-fixed-rates-2/"
+          }
+        }
       },
       "personal-loan-rates": {
         "status": "active",
@@ -539,9 +546,19 @@
       "mortgage-rates": {
         "status": "active",
         "reason": "Current public rate page mapped to a tested direct adapter. Legacy products are listed below for migration review.",
-        "legacyProducts": ["Residential"],
+        "legacyProducts": ["Residential", "Low equity"],
         "sourceUrl": "https://www.nbs.co.nz/interest-rates-and-fees",
-        "reviewedAt": "2026-10-04"
+        "reviewedAt": "2026-12-05",
+        "productDecisions": {
+          "Low equity": {
+            "replacements": [
+              "Low equity (LVR >80% and <85%)",
+              "Low equity (LVR >85% and <90%)"
+            ],
+            "reason": "NBS replaced the generic low-equity table with two distinct LVR bands dated 1 December 2026.",
+            "sourceUrl": "https://www.nbs.co.nz/interest-rates-and-fees"
+          }
+        }
       },
       "personal-loan-rates": {
         "status": "active",
@@ -868,22 +885,22 @@
         "status": "active",
         "reason": "Current first-party disclosure mapped to a deterministic adapter; rate conditions and product coverage are validated before publication.",
         "legacyProducts": ["For people with physical disabilities....from"],
-        "sourceUrl": "https://www.paraloan.org.nz/26/costs-of-borrowing",
-        "reviewedAt": "2026-10-05"
+        "sourceUrl": "https://www.paraloan.org.nz/costs-of-borrowing.htm",
+        "reviewedAt": "2026-12-14"
       },
       "personal-loan-rates": {
         "status": "active",
         "reason": "Current first-party disclosure mapped to a deterministic adapter; rate conditions and product coverage are validated before publication.",
         "legacyProducts": ["For people with physical disabilities"],
-        "sourceUrl": "https://www.paraloan.org.nz/26/costs-of-borrowing",
-        "reviewedAt": "2026-10-05"
+        "sourceUrl": "https://www.paraloan.org.nz/costs-of-borrowing.htm",
+        "reviewedAt": "2026-12-14"
       },
       "car-loan-rates": {
         "status": "active",
         "reason": "Current first-party disclosure mapped to a deterministic adapter; rate conditions and product coverage are validated before publication.",
         "legacyProducts": ["For people with physical disabilities"],
-        "sourceUrl": "https://www.paraloan.org.nz/26/costs-of-borrowing",
-        "reviewedAt": "2026-10-05"
+        "sourceUrl": "https://www.paraloan.org.nz/costs-of-borrowing.htm",
+        "reviewedAt": "2026-12-14"
       }
     }
   },

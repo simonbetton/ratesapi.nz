@@ -141,8 +141,8 @@ describe("direct source workflow boundaries", () => {
     const live = step(audit, "live-audit");
     expect(live.env?.BROWSER_USE_API_KEY).toBeDefined();
     expect(JSON.stringify(live)).not.toContain("CLOUDFLARE");
-    const upload = audit.steps.find(
-      (item) => item.uses === "actions/upload-artifact@v7"
+    const upload = audit.steps.find((item) =>
+      /^actions\/upload-artifact@[a-f0-9]{40}$/u.test(item.uses ?? "")
     );
     expect(upload?.if).toBe("always()");
     for (const file of [

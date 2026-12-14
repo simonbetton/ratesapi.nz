@@ -32,7 +32,10 @@ export interface DirectSource {
   discoveredBrowser?: BrowserReadiness;
   /** Reviewed institution-controlled document/CDN origins, in addition to urls' origins. */
   documentOrigins?: string[];
-  parse: (pages: ReadonlyMap<string, string>) => Observation[];
+  parse: (
+    pages: ReadonlyMap<string, string>,
+    observedAt?: Date
+  ) => Observation[];
 }
 
 export type BrowserReadiness = {
@@ -45,7 +48,7 @@ export type BrowserReadiness = {
   | {
       responseType: "links";
       /** Require a named disclosure link on an index that does not contain rate cells. */
-      linkTextPattern: string;
+      linkTextPattern: RegExp;
     }
   | {
       responseType?: "html";
@@ -53,7 +56,7 @@ export type BrowserReadiness = {
       selector: string;
       minimumRates: number;
       /** For tables that put the percent unit in a heading instead of each cell. */
-      rateTextPattern?: string;
+      rateTextPattern?: RegExp;
     }
 );
 

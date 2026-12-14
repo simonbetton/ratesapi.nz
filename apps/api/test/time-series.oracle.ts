@@ -937,7 +937,7 @@ register({
     "For every valid request, return structured JSON without throwing. Missing data returns 404. A failed read, including any selected empty or malformed payload, returns 500 server_error.",
   authority: `${
     reference
-  } lines 77–103, Responses, and docs/state-machines.md lines 155–165. ${decision}An empty stored payload is a failed read for a date or range that includes it.`,
+  } lines 74–106, Responses, and docs/state-machines.md lines 157–167. ${decision}An empty stored payload is a failed read for a date or range that includes it.`,
   arbitrary: fc.oneof(
     fc.record({
       ...base,
@@ -1123,7 +1123,7 @@ register({
     "For every mortgage term filter with matching rates, return only that fixed term, excluding floating rates.",
   authority: `${
     reference
-  } lines 65–69 and apps/api/test/api-contract.test.ts lines 309–337.`,
+  } lines 65–69 and apps/api/test/api-contract.test.ts lines 331–359.`,
   arbitrary: fc.oneof(
     fc.record({ ...sparse, term: fc.constantFrom(...choices) }),
     fc.record(

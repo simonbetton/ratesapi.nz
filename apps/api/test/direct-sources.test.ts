@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 
 import { load } from "cheerio";
@@ -7,7 +8,11 @@ import {
   collectDirectDataset,
   createSourceFetcher,
 } from "../bin/direct/collect";
-import { advertisedRate, percentage } from "../bin/direct/parsing";
+import {
+  advertisedRate,
+  percentage,
+  requiredMatch,
+} from "../bin/direct/parsing";
 import { publishDirectBatch, publishDirectDataset } from "../bin/direct/run";
 import { directSources, institutions } from "../bin/direct/sources";
 import type {
@@ -20,6 +25,33 @@ import { MortgageRates } from "../src/models/mortgage-rates";
 import responses from "./fixtures/direct/responses.json";
 
 const pages = new Map(Object.entries(responses));
+
+for (const [url, file] of [
+  [
+    "https://www.bnz.co.nz/personal-banking/home-loans/compare-bnz-home-loan-rates",
+    "bnz-mortgages.html",
+  ],
+  [
+    "https://www.westpac.co.nz/home-loans-mortgages/interest-rates/",
+    "westpac-mortgages.html",
+  ],
+  ["https://www.nbs.co.nz/interest-rates-and-fees", "nbs-mortgages.html"],
+] as const) {
+  const fixture = readFileSync(
+    new URL(`fixtures/direct/${file}`, import.meta.url),
+    "utf-8"
+  );
+  // The NBS page also supplies the personal-loan fixture, whose table is unchanged.
+  const existing =
+    file === "nbs-mortgages.html"
+      ? (pages.get(url) ?? "").replaceAll(
+          /<table\b[^>]*>(?:(?!<\/table>)[\s\S])*?<\/table>/gu,
+          (table) => (table.includes("NBS Home Loan rates") ? "" : table)
+        )
+      : "";
+  pages.set(url, existing + fixture);
+}
+const captureDate = new Date("2026-10-05T00:00:00Z");
 
 function source(id: string): DirectSource {
   const found = directSources.find((item) => item.id === id);
@@ -59,6 +91,32 @@ async function fixtureFetch(url: string): Promise<string> {
 }
 
 describe("direct source parsers", () => {
+  test.each([
+    ["mortgage-rates", "Home loans", 4, 8],
+    ["personal-loan-rates", "Unsecured loans", 10, undefined],
+    ["car-loan-rates", "Car loans", 8, 10],
+  ] as const)(
+    "Paraloan reads only the %s disclosure",
+    (dataset, label, rate, maximum) => {
+      const url = "https://www.paraloan.org.nz/costs-of-borrowing.htm";
+      const adapter = source(`paraloan-${dataset}`);
+      expect(adapter.urls).toEqual([url]);
+      const [observation] = adapter.parse(pages);
+      expect(observation).toMatchObject({ rate, sourceUrl: url });
+      expect(observation?.rateMaximum).toBe(maximum);
+      const missing = (pages.get(url) ?? "").replace(label, "Other loans");
+      expect(() => adapter.parse(new Map([[url, missing]]))).toThrow("found 0");
+    }
+  );
+
+  test("product labels are literal and require exactly one rate", () => {
+    const rate = / (?<value>[\d.]+)%/gu;
+    const text = "A+ 5% AA 6%";
+    expect(requiredMatch(text, rate, "A+")[1]).toBe("5");
+    expect(() => requiredMatch(text, rate, "A.")).toThrow("found 0");
+    expect(() => requiredMatch("A+ 5% A+ 7%", rate, "A+")).toThrow("found 2");
+  });
+
   test("Heartland collects both Tesla repayment plans without using default interest", async () => {
     const adapter = source("heartland-car");
     expect(adapter.parse(pages)).toMatchObject([
@@ -188,10 +246,59 @@ describe("direct source parsers", () => {
     ).toThrow();
   });
 
+  for (const dataset of ["personal-loan-rates", "car-loan-rates"] as const) {
+    test.each([
+      ["14 January 2027", "2027-01-14T10:59:59.999Z", "ok"],
+      ["14 JANUARY 2027", "2027-01-14T10:59:59.999Z", "ok"],
+      ["14 January 2027", "2027-01-14T11:00:00Z", "failed"],
+      ["14 July 2027", "2027-07-14T11:59:59.999Z", "ok"],
+      ["14 July 2027", "2027-07-14T12:00:00Z", "failed"],
+      ["31 February 2027", "2027-01-01T00:00:00Z", "failed"],
+      ["14 Smarch 2027", "2027-01-01T00:00:00Z", "failed"],
+    ] as const)(
+      `Finance Now ${dataset} expiry %s at %s gives %s`,
+      async (expiry, observedAt, status) => {
+        const adapter = source(`finance-now-${dataset}`);
+        const result = await collectDirectDataset(
+          dataset,
+          institutions.filter((item) => item.id === "finance-now"),
+          [adapter],
+          async (url) => {
+            const html = await fixtureFetch(url);
+            return html.replace("until 14 January 2027", `until ${expiry}`);
+          },
+          captureDate,
+          { observationClock: () => new Date(observedAt) }
+        );
+        expect(result.sources[0]?.status).toBe(status);
+        expect(result.publishable !== null).toBe(status === "ok");
+      }
+    );
+  }
+
+  test("Finance Now rechecks the current Auckland day when parsing after midnight", async () => {
+    const started = new Date("2027-01-14T10:59:59.999Z");
+    let observed = started;
+    const result = await collectDirectDataset(
+      "car-loan-rates",
+      institutions.filter((item) => item.id === "finance-now"),
+      [source("finance-now-car-loan-rates")],
+      (url) => {
+        observed = new Date("2027-01-14T11:00:00Z");
+        return fixtureFetch(url);
+      },
+      started,
+      { observationClock: () => observed }
+    );
+    expect(result.checkedAt).toBe(started.toISOString());
+    expect(result.sources[0]?.error).toContain("promotion has expired");
+    expect(result.publishable).toBeNull();
+  });
+
   test.each(directSources)(
     "$id reads captured first-party content and rejects an empty page",
     (adapter) => {
-      const rates = adapter.parse(pages);
+      const rates = adapter.parse(pages, captureDate);
       expect(rates.length).toBeGreaterThan(0);
       expect(
         rates.every(
@@ -209,7 +316,8 @@ describe("direct source parsers", () => {
               url,
               "<html>Temporarily unavailable</html>",
             ])
-          )
+          ),
+          captureDate
         )
       ).toThrow();
     }
@@ -694,7 +802,9 @@ describe("complete dataset publication", () => {
         },
       ],
       directSources,
-      fixtureFetch
+      fixtureFetch,
+      captureDate,
+      { observationClock: () => captureDate }
     );
     expect(result.sources.every((item) => item.status === "ok")).toBe(true);
     expect(result.preview?.data.length).toBeGreaterThan(0);
@@ -803,6 +913,35 @@ describe("complete dataset publication", () => {
     );
     expect(result.model).toBeNull();
     expect(result.blockers.join(" ")).toContain("Duplicate");
+  });
+
+  test("a product ID collision blocks only the affected lender", async () => {
+    const adapter = source("anz-mortgage");
+    const result = await collectDirectDataset(
+      "mortgage-rates",
+      [...registry, ...institutions.filter((item) => item.id === "asb")],
+      [
+        {
+          ...adapter,
+          parse: () =>
+            ["Home Loan", "Home-Loan"].map((product) => ({
+              product,
+              rate: 5,
+              termInMonths: 12,
+              sourceUrl: adapter.urls[0] ?? "",
+            })),
+        },
+        source("asb-mortgage"),
+      ],
+      fixtureFetch
+    );
+    expect(result.blockers).toContainEqual(
+      expect.stringContaining("anz: Duplicate product/rate identifiers")
+    );
+    expect(result.model).toBeNull();
+    expect(result.publishable?.data.map((lender) => lender.id)).toEqual([
+      "institution:asb",
+    ]);
   });
 });
 
@@ -929,9 +1068,57 @@ describe("rendered major-bank rate tables", () => {
     );
   });
 
+  test("BNZ collects the delivered rate table over HTTP and rejects incomplete data", async () => {
+    const adapter = source("bnz-mortgage");
+    const url = adapter.urls[0] ?? "";
+    const fetchPage = async (request: string, browser?: BrowserReadiness) => {
+      expect(request).toBe(url);
+      expect(browser).toBeUndefined();
+      return await fixtureFetch(request);
+    };
+    const result = await collectDirectDataset(
+      "mortgage-rates",
+      institutions.filter(({ id }) => id === "bnz"),
+      [adapter],
+      fetchPage
+    );
+    expect(result.blockers).toEqual([]);
+    expect(result.sources).toMatchObject([
+      { id: "bnz-mortgage", status: "ok", observations: 12 },
+    ]);
+    const html = pages.get(url) ?? "";
+    for (const [before, after, error] of [
+      ["18 months", "6 months", "duplicate BNZ mortgage term"],
+      ["4.99%", "—", "Expected a published percentage"],
+      ["<td>6.34%</td>", "", "Expected 5 rate rows"],
+    ] as const) {
+      expect(html).toContain(before);
+      expect(() =>
+        adapter.parse(new Map([[url, html.replace(before, after)]]))
+      ).toThrow(error);
+    }
+  });
+
   test("Westpac excludes old floating rates in prose and preserves a genuine zero-interest offer", () => {
     const rates = source("westpac-mortgage").parse(pages);
-    expect(rates).toHaveLength(18);
+    expect(rates).toHaveLength(11);
+    expect(
+      rates
+        .filter((rate) => rate.product === "Choices Fixed")
+        .map(({ termInMonths, rate }) => [termInMonths, rate])
+    ).toEqual([
+      [6, 4.89],
+      [12, 4.99],
+      [18, 5.19],
+      [24, 5.35],
+      [36, 5.49],
+      [48, 5.55],
+      [60, 5.59],
+    ]);
+    expect(rates.some((rate) => rate.product === "Special")).toBe(false);
+    expect(
+      rates.find((rate) => rate.product === "Choices Fixed")?.condition
+    ).toContain("low equity margin");
     expect(
       rates.find(
         (rate) => rate.product === "Standard" && rate.termInMonths === null
@@ -941,6 +1128,125 @@ describe("rendered major-bank rate tables", () => {
       rates.find((rate) => rate.product === "Greater Choices")
     ).toMatchObject({ rate: 0, termInMonths: 60 });
     expect(rates.some((rate) => rate.rate === 6.14)).toBe(false);
+  });
+
+  test("Westpac refuses incomplete or duplicate fixed terms", () => {
+    const adapter = source("westpac-mortgage");
+    const url = adapter.urls[0] ?? "";
+    const html = pages.get(url) ?? "";
+    const $ = load(html);
+    $("#choices-fixed tbody tr")
+      .filter((_, row) => $(row).text().includes("18 months"))
+      .remove();
+    for (const changed of [$.html(), html.replace("18 months", "1 year")]) {
+      expect(() =>
+        adapter.parse(new Map([...pages, [url, changed]]))
+      ).toThrow();
+    }
+  });
+
+  test("NBS keeps the 5+4+4 rates and lender dates for each equity band", () => {
+    const adapter = source("nbs-mortgage");
+    const rates = adapter.parse(pages);
+    expect(rates).toHaveLength(13);
+    expect(rates.filter((rate) => rate.product === "Flexi Loan")).toHaveLength(
+      1
+    );
+    expect(
+      rates
+        .filter((rate) => rate.termInMonths === 12)
+        .map((rate) => [
+          rate.product,
+          rate.rate,
+          rate.condition?.match(/current as of (?<date>[^;]+)/u)?.[1],
+        ])
+    ).toEqual([
+      ["Residential", 5.19, "8 September 2026 per NBS"],
+      ["Low equity (LVR >80% and <85%)", 5.49, "1 December 2026 per NBS"],
+      ["Low equity (LVR >85% and <90%)", 5.94, "1 December 2026 per NBS"],
+    ]);
+    const url = adapter.urls[0] ?? "";
+    const html = pages.get(url) ?? "";
+    expect(() =>
+      adapter.parse(
+        new Map([
+          [
+            url,
+            html.replace(
+              /greater than 85% and\s+less than 90%/u,
+              "at least 85% and less than 90%"
+            ),
+          ],
+        ])
+      )
+    ).toThrow("Expected one table");
+  });
+
+  test("reviewed lender changes replace obsolete current rows at publication", async () => {
+    const adapters = [source("westpac-mortgage"), source("nbs-mortgage")];
+    const lenders = institutions.filter(({ id }) =>
+      adapters.some(({ institution }) => institution === id)
+    );
+    const result = await collectDirectDataset(
+      "mortgage-rates",
+      lenders,
+      adapters,
+      fixtureFetch
+    );
+    expect(result.blockers).toEqual([]);
+    const live = result.model;
+    if (live?.type !== "MortgageRates") {
+      throw new Error("Missing mortgage candidate");
+    }
+    const old = {
+      ...live,
+      data: live.data.map((entry) => {
+        const westpac = entry.id === "institution:westpac";
+        const fixed = entry.products.find((product) =>
+          westpac
+            ? product.name === "Choices Fixed"
+            : product.name.startsWith("Low equity")
+        );
+        if (!fixed) {
+          throw new Error("Missing fixed-rate product");
+        }
+        return {
+          ...entry,
+          products: [
+            ...entry.products,
+            {
+              ...fixed,
+              id: `${fixed.id}-old`,
+              name: westpac ? "Special" : "Low equity",
+            },
+          ],
+        };
+      }),
+    };
+    let didSave = false;
+    await expect(
+      publishDirectDataset({
+        collect: async () => result,
+        load: async () => old,
+        markChecked: async () => {
+          throw new Error("Expected a new snapshot");
+        },
+        registry: lenders,
+        save: async (published, options) => {
+          expect(options.complete).toBe(true);
+          expect(published.data).toEqual(live.data);
+          didSave = true;
+          return true;
+        },
+      })
+    ).resolves.toBe("saved");
+    expect(didSave).toBe(true);
+    expect(
+      old.data.flatMap((entry) => entry.products.map(({ name }) => name))
+    ).toContain("Special");
+    expect(
+      old.data.flatMap((entry) => entry.products.map(({ name }) => name))
+    ).toContain("Low equity");
   });
 
   test("unpopulated browser cells fail extraction instead of producing a zero rate", () => {
@@ -1058,7 +1364,9 @@ describe("document and expanded-source safeguards", () => {
       dataset,
       institutions,
       directSources,
-      fixtureFetch
+      fixtureFetch,
+      captureDate,
+      { observationClock: () => captureDate }
     );
     expect(result.blockers).toEqual([]);
     expect(result.model).not.toBeNull();
@@ -1187,7 +1495,10 @@ describe("document and expanded-source safeguards", () => {
       throw new Error("Bank of China must render its disclosure table");
     }
     const $ = load(pages.get(original) ?? "");
-    const ratePattern = new RegExp(readiness.rateTextPattern ?? "", "u");
+    const ratePattern = readiness.rateTextPattern;
+    if (!ratePattern) {
+      throw new Error("Expected a numeric cell pattern");
+    }
     expect(
       $(readiness.selector)
         .toArray()
@@ -1217,6 +1528,52 @@ describe("document and expanded-source safeguards", () => {
     expect(result.sources[0]?.urls).toContain(next);
     expect(result.sources[0]?.urls).not.toContain(original);
   });
+
+  test("Bank of China keeps rates and conditions with their labelled products after rows move", () => {
+    const adapter = source("bank-of-china-mortgage");
+    const url = adapter.discover?.(pages)[0] ?? "";
+    const $ = load(pages.get(url) ?? "");
+    const standard = $("tr").has("th:contains('Standard Interest Rate')");
+    const special = $("tr").has("th:contains('Special Interest Rate')");
+    expect(standard).toHaveLength(1);
+    expect(special).toHaveLength(1);
+    standard.before(special);
+    const rates = adapter.parse(new Map([...pages, [url, $.html()]]));
+    expect(rates).toEqual(adapter.parse(pages));
+    expect(rates.filter((rate) => rate.termInMonths === 12)).toMatchObject([
+      {
+        product: "Standard",
+        rate: 5.68,
+        condition:
+          "Bank of China lending criteria, minimum loan amounts and fees apply.",
+      },
+      {
+        product: "Special",
+        rate: 4.68,
+        condition:
+          "Minimum 20% equity and $500,000 lending; subject to credit assessment.",
+      },
+    ]);
+  });
+
+  test.each([
+    "Standard Interest Rate (% p.a.)",
+    "",
+    "New Special Interest Rate (% p.a.) *",
+  ])(
+    "Bank of China rejects a duplicate, missing or unknown product label %j",
+    (label) => {
+      const adapter = source("bank-of-china-mortgage");
+      const url = adapter.discover?.(pages)[0] ?? "";
+      const $ = load(pages.get(url) ?? "");
+      const special = $("th:contains('Special Interest Rate')");
+      expect(special).toHaveLength(1);
+      special.text(label);
+      expect(() =>
+        adapter.parse(new Map([...pages, [url, $.html()]]))
+      ).toThrow();
+    }
+  );
 
   test("PDF loan ranges retain both endpoints and do not turn fixed term ranges into floating loans", () => {
     expect(source("basecorp-mortgage").parse(pages)[0]).toMatchObject({

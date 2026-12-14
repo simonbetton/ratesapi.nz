@@ -1,11 +1,16 @@
 import { describe, expect, test } from "bun:test";
 
-import { pickMonthlySnapshots, toRows } from "../src/lib/rates-data";
+import {
+  mortgageTerms,
+  pickMonthlySnapshots,
+  toRows,
+} from "../src/lib/rates-data";
 import type { ApiRates } from "../src/lib/rates-data";
 import {
   defaultFilters,
   filterRows,
   formatAdvertisedRate,
+  historyPointLabel,
   historySeries,
   lowestKeys,
   providerRanking,
@@ -289,6 +294,11 @@ describe("rates explorer data", () => {
 });
 
 describe("rates explorer stats", () => {
+  const [sample] = rows;
+  if (!sample) {
+    throw new Error("Expected a mortgage row in the fixture");
+  }
+
   test("filters by term, search text, and specials", () => {
     const oneYear = filterRows(rows, defaultFilters("mortgage"));
     expect(oneYear.map((row) => row.rate)).toEqual([4.69, 5.59, 4.69]);
@@ -306,6 +316,40 @@ describe("rates explorer stats", () => {
       specialsOnly: true,
     });
     expect(specials.every((row) => row.product === "Special")).toBe(true);
+  });
+
+  test("finds special offers without including specialist lending tiers", () => {
+    const products = ["Special", "First Home Buyer Special", "Specialist"];
+    const offers = products.map((product) => ({
+      ...sample,
+      product,
+    }));
+    const filtered = filterRows(offers, {
+      ...defaultFilters("mortgage"),
+      specialsOnly: true,
+    });
+    expect(filtered.map((row) => row.product)).toEqual([
+      "Special",
+      "First Home Buyer Special",
+    ]);
+  });
+
+  test("can select negotiated and ranged terms without plotting them as fixed durations", () => {
+    const terms = ["By agreement", "Fixed for 3–18 months"] as const;
+    const offers = terms.map((term) => ({
+      ...sample,
+      term,
+      termInMonths: null,
+    }));
+    for (const offer of offers) {
+      expect(mortgageTerms).toContain(offer.term);
+      expect(
+        filterRows(offers, { ...defaultFilters("mortgage"), term: offer.term })
+      ).toEqual([offer]);
+    }
+    expect(termCurve(offers).every((point) => point.lowest === null)).toBe(
+      true
+    );
   });
 
   test("keeps only the Big 5 banks, as lenders and as card issuers", () => {
@@ -416,17 +460,26 @@ describe("rates explorer stats", () => {
       [
         {
           date: "2026-08-25",
+          snapshotDate: "2026-08-21",
           rows: rows.map((row) => ({ ...row, rate: (row.rate ?? 0) + 1 })),
         },
-        { date: "2026-09-25", rows },
+        { date: "2026-10-25", snapshotDate: "2026-10-25", rows },
       ],
       defaultFilters("mortgage")
     );
     expect(points.map((point) => point.date)).toEqual([
       "2026-08-25",
-      "2026-09-25",
+      "2026-10-25",
     ]);
     expect(points[0]?.lowest).toBeCloseTo(5.69);
+    expect(points.map((point) => point.snapshotDate)).toEqual([
+      "2026-08-21",
+      "2026-10-25",
+    ]);
+    expect(points.map(historyPointLabel)).toEqual([
+      "25 Aug 2026 (snapshot from 21 Aug 2026)",
+      "25 Oct 2026",
+    ]);
     expect(points[0]?.median).toBeCloseTo(5.69);
     expect(points[1]).toMatchObject({ lowest: 4.69, median: 4.69 });
   });

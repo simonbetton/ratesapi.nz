@@ -18,7 +18,7 @@ export const heartlandSources: DirectSource[] = [
       const homeText = plainText(page(pages, home));
       const floating = requiredMatch(
         homeText,
-        /Floating (?<value>[\d.]+)\s*% p\.a\. Revolving credit - floating \(charged monthly\) (?<maximum>[\d.]+)\s*% p\.a\./u
+        /Floating (?<value>[\d.]+)\s*% p\.a\. Revolving credit - floating \(charged monthly\) (?<maximum>[\d.]+)\s*% p\.a\./gu
       );
       return [
         {
@@ -42,7 +42,7 @@ export const heartlandSources: DirectSource[] = [
           rate: percentage(
             requiredMatch(
               plainText(page(pages, reverse)),
-              /Heartland Reverse Mortgage’s variable interest rate is (?<value>[\d.]+)% per annum/u
+              /Heartland Reverse Mortgage’s variable interest rate is (?<value>[\d.]+)% per annum/gu
             )[1] ?? ""
           ),
           sourceUrl: reverse,
@@ -55,7 +55,7 @@ export const heartlandSources: DirectSource[] = [
           rate: percentage(
             requiredMatch(
               plainText(page(pages, village)),
-              /Heartland Village Access Loan’s variable interest rate is (?<value>[\d.]+)% per annum/u
+              /Heartland Village Access Loan’s variable interest rate is (?<value>[\d.]+)% per annum/gu
             )[1] ?? ""
           ),
           sourceUrl: village,
@@ -72,7 +72,7 @@ export const heartlandSources: DirectSource[] = [
     parse(pages) {
       const match = requiredMatch(
         plainText(page(pages, personal)),
-        /Interest rates range from (?<value>[\d.]+)% p\.a\. to (?<maximum>[\d.]+)% p\.a\./u
+        /Interest rates range from (?<value>[\d.]+)% p\.a\. to (?<maximum>[\d.]+)% p\.a\./gu
       );
       return [
         {
@@ -81,7 +81,7 @@ export const heartlandSources: DirectSource[] = [
           rate: percentage(
             requiredMatch(
               plainText(page(pages, youChoose)),
-              /Overdraft interest rate (?<rate>[\d.]+)% p\.a\./u
+              /Overdraft interest rate (?<rate>[\d.]+)% p\.a\./gu
             )[1] ?? ""
           ),
           sourceUrl: youChoose,

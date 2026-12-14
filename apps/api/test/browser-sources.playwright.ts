@@ -430,7 +430,10 @@ test.describe("real Chromium transport", () => {
       );
       try {
         const body = await transport.fetchPage(url);
-        expect(source.parse(new Map([[sourceUrl, body]]))).toMatchObject([
+        const captureDate = new Date("2026-10-05T00:00:00Z");
+        expect(
+          source.parse(new Map([[sourceUrl, body]]), captureDate)
+        ).toMatchObject([
           {
             product: "Personal Loan",
             rate: 8.25,
@@ -449,9 +452,9 @@ test.describe("real Chromium transport", () => {
           /until \d{1,2} [A-Za-z]+ \d{4}/u,
           "until 1 January 2020"
         );
-        expect(() => source.parse(new Map([[sourceUrl, expired]]))).toThrow(
-          "promotion has expired"
-        );
+        expect(() =>
+          source.parse(new Map([[sourceUrl, expired]]), captureDate)
+        ).toThrow("promotion has expired");
       } finally {
         await transport.close();
         await fixture.close();
@@ -568,7 +571,7 @@ test.describe("real Chromium transport", () => {
         {
           selector: "table td",
           minimumRates: 2,
-          rateTextPattern: "^\\d+(?:\\.\\d+)?\\*?$",
+          rateTextPattern: /^\d+(?:\.\d+)?\*?$/u,
         },
         5000
       );
@@ -591,7 +594,7 @@ setTimeout(() => {
     const invalid = await fixtureBrowser("<p>Unavailable. Example: 99%</p>");
     const links = {
       responseType: "links" as const,
-      linkTextPattern: "^Residential Mortgage Interest Rates \\(\\d{8}\\)",
+      linkTextPattern: /^Residential Mortgage Interest Rates \(\d{8}\)/u,
     };
     const transport = createCollectionTransport([], {
       mode: "local",

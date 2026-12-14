@@ -6,10 +6,7 @@ import {
   loadHistoricalData,
   loadTimeSeriesData,
 } from "./data-loader";
-import {
-  filterDataByEntityId,
-  filterTimeSeriesByEntityId,
-} from "./entity-time-series";
+import { filterDataByEntityId } from "./entity-time-series";
 import type { Database } from "./environment";
 import { termsOfUse } from "./terms-of-use";
 import { getCurrentTimestamp } from "./transforms";
@@ -51,6 +48,11 @@ export type MortgageTimeSeriesResult =
 export async function getMortgageTimeSeries(
   options: MortgageTimeSeriesOptions
 ): Promise<MortgageTimeSeriesResult> {
+  const { startDate, endDate } = options;
+  if (startDate && endDate && startDate > endDate) {
+    return errorResult(timeSeriesErrors.startAfterEnd());
+  }
+
   const availableDates = await getAvailableDates("mortgage-rates", options.db);
 
   if (availableDates.length === 0) {
@@ -61,13 +63,8 @@ export async function getMortgageTimeSeries(
     return getSingleDateTimeSeries(options, availableDates, options.date);
   }
 
-  if (options.startDate && options.endDate) {
-    return getDateRangeTimeSeries(
-      options,
-      availableDates,
-      options.startDate,
-      options.endDate
-    );
+  if (startDate && endDate) {
+    return getDateRangeTimeSeries(options, availableDates, startDate, endDate);
   }
 
   return successResult({}, availableDates, {
@@ -110,23 +107,36 @@ async function getDateRangeTimeSeries(
   startDate: string,
   endDate: string
 ): Promise<MortgageTimeSeriesResult> {
-  const timeSeriesData = await loadTimeSeriesData(
+  // A lender can appear on a later page or have no offers for this term.
+  let matchedInstitution = false;
+  const { timeSeries, hasSnapshots } = await loadTimeSeriesData(
     "mortgage-rates",
     startDate,
     endDate,
     options.db,
-    MortgageRates
+    MortgageRates,
+    availableDates,
+    (snapshot) => {
+      const byInstitution = filterDataByEntityId(
+        snapshot,
+        options.institutionId
+      );
+      if (options.institutionId && byInstitution.data.length === 0) {
+        return null;
+      }
+      matchedInstitution = true;
+      const filtered = filterByTerm(byInstitution, options.termInMonths);
+      return options.termInMonths && !hasMortgageRates(filtered)
+        ? null
+        : filtered;
+    }
   );
 
-  if (Object.keys(timeSeriesData).length === 0) {
+  if (!hasSnapshots) {
     return errorResult(timeSeriesErrors.noSnapshotInRange(startDate, endDate));
   }
 
-  const byInstitution = filterTimeSeriesByEntityId(
-    timeSeriesData,
-    options.institutionId
-  );
-  if (options.institutionId && Object.keys(byInstitution).length === 0) {
+  if (!matchedInstitution) {
     return errorResult(
       entityNotFoundError(
         "institution",
@@ -134,18 +144,6 @@ async function getDateRangeTimeSeries(
         "No data found matching the specified institution"
       )
     );
-  }
-
-  if (!options.termInMonths) {
-    return successResult(byInstitution, availableDates);
-  }
-
-  const timeSeries: Record<string, MortgageRates> = {};
-  for (const [date, data] of Object.entries(byInstitution)) {
-    const filtered = filterByTerm(data, options.termInMonths);
-    if (hasMortgageRates(filtered)) {
-      timeSeries[date] = filtered;
-    }
   }
 
   if (Object.keys(timeSeries).length === 0) {
@@ -171,27 +169,18 @@ function filterByTerm(
     return data;
   }
 
-  const filteredData = structuredClone(data);
-
-  for (const institution of filteredData.data) {
-    for (const product of institution.products) {
-      const matchingRates = product.rates.filter(
-        (rate) => rate.termInMonths === parsedTermInMonths
-      );
-
-      product.rates.length = 0;
-      product.rates.push(...matchingRates);
-    }
-
-    const matchingProducts = institution.products.filter(
-      (product) => product.rates.length > 0
-    );
-
-    institution.products.length = 0;
-    institution.products.push(...matchingProducts);
-  }
-
-  return filteredData;
+  return {
+    ...data,
+    data: data.data.map((institution) => ({
+      ...institution,
+      products: institution.products.flatMap((product) => {
+        const rates = product.rates.filter(
+          (rate) => rate.termInMonths === parsedTermInMonths
+        );
+        return rates.length > 0 ? [{ ...product, rates }] : [];
+      }),
+    })),
+  };
 }
 
 function getSingleDateFilterError(

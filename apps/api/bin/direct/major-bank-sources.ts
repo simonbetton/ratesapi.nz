@@ -1,3 +1,5 @@
+import { load } from "cheerio";
+
 import {
   matchingTable,
   page,
@@ -5,6 +7,7 @@ import {
   plainText,
   requireCount,
   requiredMatch,
+  tableRows,
   termMonths,
 } from "./parsing";
 import type { DirectSource, Observation } from "./types";
@@ -62,9 +65,19 @@ function asbMortgage(pages: ReadonlyMap<string, string>): Observation[] {
   });
 }
 
+function bnzRateCell(text: string | undefined): number {
+  if (!text?.includes("%")) {
+    throw new Error("Expected a published percentage in the BNZ rate table");
+  }
+  return percentage(text);
+}
+
 function bnzMortgage(pages: ReadonlyMap<string, string>): Observation[] {
   const html = page(pages, bnz);
-  const rows = matchingTable(html, /^Term\s*Standard/u);
+  const $ = load(html);
+  // BNZ now publishes a complete rate table in the initial document.
+  $("#compare-rates table a.reference").remove();
+  const rows = tableRows($, "#compare-rates table");
   if (
     JSON.stringify(rows[0]) !==
     JSON.stringify([
@@ -78,13 +91,18 @@ function bnzMortgage(pages: ReadonlyMap<string, string>): Observation[] {
     throw new Error("BNZ home loan columns changed");
   }
   const data = requireCount(rows.slice(1), 8);
+  const terms = new Set([null, 6, 12, 18, 24, 36, 48, 60]);
   const rates: Observation[] = [];
-  for (const [label, standard, total, rapid, one] of data) {
+  for (const row of data) {
+    const [label, standard, total, rapid, one] = requireCount(row, 5);
     const termInMonths = termMonths(label ?? "");
+    if (!terms.delete(termInMonths)) {
+      throw new Error(`Unexpected or duplicate BNZ mortgage term: ${label}`);
+    }
     rates.push({
       product: "Standard",
       termInMonths,
-      rate: percentage(standard ?? ""),
+      rate: bnzRateCell(standard),
       sourceUrl: bnz,
       condition: "Minimum 20% equity; low equity premium may apply.",
     });
@@ -97,7 +115,7 @@ function bnzMortgage(pages: ReadonlyMap<string, string>): Observation[] {
         rates.push({
           product: product ?? "",
           termInMonths,
-          rate: percentage(rate ?? ""),
+          rate: bnzRateCell(rate),
           sourceUrl: bnz,
           condition:
             product === "Mortgage One"
@@ -113,7 +131,7 @@ function bnzMortgage(pages: ReadonlyMap<string, string>): Observation[] {
   }
   const better = requiredMatch(
     plainText(html),
-    /You could borrow up to \$80,000 at a (?<rate>[\d.]+)% p\.a\. fixed rate for (?<years>\d+) years/u
+    /You could borrow up to \$80,000 at a (?<rate>[\d.]+)% p\.a\. fixed rate for (?<years>\d+) years/gu
   );
   rates.push({
     product: "Better Future Home Loan",
@@ -128,17 +146,20 @@ function bnzMortgage(pages: ReadonlyMap<string, string>): Observation[] {
 
 function westpacMortgage(pages: ReadonlyMap<string, string>): Observation[] {
   const html = page(pages, westpac);
-  const fixed = requireCount(matchingTable(html, /^Rate\s*Term/u).slice(1), 14);
+  const fixed = requireCount(matchingTable(html, /^Rate\s*Term/u).slice(1), 7);
+  const expectedTerms = new Set([6, 12, 18, 24, 36, 48, 60]);
   const rates: Observation[] = fixed.map(([rate, label]) => {
-    const special = / - special\*?$/u.test(label ?? "");
+    const termInMonths = termMonths(label ?? "");
+    if (termInMonths === null || !expectedTerms.delete(termInMonths)) {
+      throw new Error(`Unexpected or duplicate Westpac fixed term: ${label}`);
+    }
     return {
-      product: special ? "Special" : "Standard",
-      termInMonths: termMonths((label ?? "").replace(/ - special\*?$/u, "")),
+      product: "Choices Fixed",
+      termInMonths,
       rate: percentage(rate ?? ""),
       sourceUrl: westpac,
-      condition: special
-        ? "Minimum 20% equity plus salary credit to a Westpac transaction account; business and investment lending excluded."
-        : null,
+      condition:
+        "Residential lending only; a low equity margin may apply below 20% equity. Lending and eligibility criteria apply.",
     };
   });
   const floating = requireCount(
@@ -164,7 +185,7 @@ function westpacMortgage(pages: ReadonlyMap<string, string>): Observation[] {
   }
   const offer = requiredMatch(
     plainText(page(pages, greater)),
-    /(?<rate>[\d.]+)% interest on up to \$50,000 for five years with a Westpac Greater Choices home loan\./u
+    /(?<rate>[\d.]+)% interest on up to \$50,000 for five years with a Westpac Greater Choices home loan\./gu
   );
   rates.push({
     product: "Greater Choices",
@@ -197,13 +218,6 @@ export const majorBankSources: DirectSource[] = [
     institution: "bnz",
     dataset: "mortgage-rates",
     urls: [bnz],
-    browser: {
-      [bnz]: {
-        selector: "#compare-rates td",
-        minimumRates: 11,
-        requiredResponses: ["https://api.bnz.co.nz/v1/ratesfeed/home/xml"],
-      },
-    },
     parse: bnzMortgage,
   },
   {
@@ -212,7 +226,11 @@ export const majorBankSources: DirectSource[] = [
     dataset: "mortgage-rates",
     urls: [westpac, greater],
     browser: {
-      [westpac]: { selector: ".charge-table__cell", minimumRates: 17 },
+      [westpac]: {
+        selector:
+          "#choices-fixed table .charge-table__cell, #choices-floating table .charge-table__cell",
+        minimumRates: 10,
+      },
       [greater]: { selector: "li", minimumRates: 1 },
     },
     parse: westpacMortgage,
@@ -230,7 +248,7 @@ export const majorBankSources: DirectSource[] = [
         const text = plainText(page(pages, asbPersonal));
         const match = requiredMatch(
           text,
-          /Once approved, you will receive our fixed rate of (?<rate>[\d.]+)% p\.a\./u
+          /Once approved, you will receive our fixed rate of (?<rate>[\d.]+)% p\.a\./gu
         );
         if (
           !text.includes("Buy a new or used vehicle") ||

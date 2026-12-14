@@ -12,4 +12,7 @@ export interface Database {
 export interface Environment {
   ENVIRONMENT: string;
   RATESAPI_DB: Database;
+  REST_RATE_LIMITER?: {
+    limit: (request: { key: string }) => Promise<{ success: boolean }>;
+  };
 }

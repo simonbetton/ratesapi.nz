@@ -1,6 +1,7 @@
 import { load } from "cheerio";
 
 import type { DataType } from "../../src/lib/data-loader";
+import { isValidIsoDate } from "../../src/models/api";
 import {
   matchingTable,
   page,
@@ -14,7 +15,7 @@ import type { DirectSource, Observation } from "./types";
 
 const financeNow = "https://www.financenow.co.nz/personal-loans/";
 const financeNowCard = "https://www.financenow.co.nz/credit-cards/now-rewards/";
-const paraloan = "https://www.paraloan.org.nz/26/costs-of-borrowing";
+const paraloan = "https://www.paraloan.org.nz/costs-of-borrowing.htm";
 const westpacLoan = "https://www.westpac.co.nz/personal-loans/";
 const westpacEv = "https://www.westpac.co.nz/personal-loans/ev-loan/";
 const wbs = "https://wbs.net.nz/home-loans/";
@@ -22,6 +23,50 @@ const hbs = "https://www.heretaungabuildingsociety.co.nz/borrow/";
 const fmt = "https://fmt.co.nz/lending-criteria-and-rates/";
 const general = "https://generalfinance.co.nz/loans/";
 const welcome = "https://www.welcome.co.nz/borrow/";
+const monthNames = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+const aucklandDate = new Intl.DateTimeFormat("en-NZ", {
+  timeZone: "Pacific/Auckland",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+function checkFinanceNowExpiry(expiry: string, observedAt: Date) {
+  const [day = "", monthName = "", year] = expiry.split(" ");
+  const monthIndex = monthNames.findIndex(
+    (name) => name.toLowerCase() === monthName.toLowerCase()
+  );
+  const month = String(monthIndex + 1).padStart(2, "0");
+  const lastDay = `${year}-${month}-${day.padStart(2, "0")}`;
+  if (!isValidIsoDate(lastDay)) {
+    throw new Error(
+      "Invalid Finance Now promotion expiry; review current disclosure"
+    );
+  }
+  const observed = Object.fromEntries(
+    aucklandDate
+      .formatToParts(observedAt)
+      .map(({ type, value }) => [type, value])
+  );
+  if (`${observed.year}-${observed.month}-${observed.day}` > lastDay) {
+    throw new Error(
+      "Finance Now promotion has expired; review current disclosure"
+    );
+  }
+}
 
 function single(
   institution: string,
@@ -68,23 +113,18 @@ function financeNowSource(
         selector: "body",
         minimumRates: 1,
         rateTextPattern:
-          "Interest\\s+rates\\s+for\\s+personal\\s+loans\\s+range\\s+from",
+          /Interest\s+rates\s+for\s+personal\s+loans\s+range\s+from/u,
         cloudChallenge: true,
       },
     },
-    parse(pages) {
+    parse(pages, observedAt = new Date()) {
       const text = plainText(page(pages, financeNow));
       const match = requiredMatch(
         text,
-        /Interest rates for personal loans range from (?<rate>[\d.]+)% to (?<maximum>[\d.]+)% p\.a\. until (?<expiry>\d{1,2} [A-Za-z]+ \d{4})/u
+        /Interest rates for personal loans range from (?<rate>[\d.]+)% to (?<maximum>[\d.]+)% p\.a\. until (?<expiry>\d{1,2} [A-Za-z]+ \d{4})/gu
       );
       const expiry = match[3] ?? "";
-      const expiresAt = Date.parse(`${expiry} 23:59:59 GMT+1300`);
-      if (!Number.isFinite(expiresAt) || Date.now() > expiresAt) {
-        throw new Error(
-          "Finance Now promotion has expired; review current disclosure"
-        );
-      }
+      checkFinanceNowExpiry(expiry, observedAt);
       return [
         {
           product: "Personal Loan",
@@ -108,7 +148,7 @@ export const additionalSources: DirectSource[] = [
       "personal-loan-rates",
       aotea,
       "Personal Loan",
-      /Annual Interest Rate is fixed for the whole contract being from (?<rate>[\d.]+)% to (?<maximum>[\d.]+)%/u,
+      /Annual Interest Rate is fixed for the whole contract being from (?<rate>[\d.]+)% to (?<maximum>[\d.]+)%/gu,
       {
         condition:
           "Fixed rate depends on individual credit assessment; default interest excluded.",
@@ -119,7 +159,7 @@ export const additionalSources: DirectSource[] = [
       [aotea]: {
         selector: "body",
         minimumRates: 1,
-        rateTextPattern: "Annual\\s+Interest\\s+Rate\\s+is\\s+fixed",
+        rateTextPattern: /Annual\s+Interest\s+Rate\s+is\s+fixed/u,
         cloudChallenge: true,
       },
     },
@@ -141,18 +181,18 @@ export const additionalSources: DirectSource[] = [
           rate: percentage(
             requiredMatch(
               text,
-              /(?<rate>[\d.]+)\s*% p\.a\.Purchase interest rate/u
+              /(?<rate>[\d.]+)\s*% p\.a\.Purchase interest rate/gu
             )[1] ?? ""
           ),
           cashAdvanceRate: percentage(
             requiredMatch(
               text,
-              /(?<rate>[\d.]+)\s*% p\.a\.Cash advance interest rate/u
+              /(?<rate>[\d.]+)\s*% p\.a\.Cash advance interest rate/gu
             )[1] ?? ""
           ),
           primaryFeeNZD:
             Number(
-              requiredMatch(text, /\$(?<fee>[\d.]+)6-monthly account fee/u)[1]
+              requiredMatch(text, /\$(?<fee>[\d.]+)6-monthly account fee/gu)[1]
             ) * 2,
         },
       ];
@@ -163,7 +203,7 @@ export const additionalSources: DirectSource[] = [
     "mortgage-rates",
     paraloan,
     "For people with physical disabilities....from",
-    /Home loans are between (?<rate>[\d.]+)% and (?<maximum>[\d.]+)%/u,
+    /Home loans are between (?<rate>[\d.]+)% and (?<maximum>[\d.]+)%/gu,
     {
       termInMonths: null,
       term: "By agreement",
@@ -176,7 +216,7 @@ export const additionalSources: DirectSource[] = [
     "personal-loan-rates",
     paraloan,
     "For people with physical disabilities",
-    /Unsecured loans are (?<rate>[\d.]+)%/u,
+    /Unsecured loans are (?<rate>[\d.]+)%/gu,
     {
       plan: "Unsecured",
       condition:
@@ -188,7 +228,7 @@ export const additionalSources: DirectSource[] = [
     "car-loan-rates",
     paraloan,
     "For people with physical disabilities",
-    /Car loans are between (?<rate>[\d.]+)% and (?<maximum>[\d.]+)%/u,
+    /Car loans are between (?<rate>[\d.]+)% and (?<maximum>[\d.]+)%/gu,
     {
       plan: "Secured",
       condition:
@@ -208,11 +248,11 @@ export const additionalSources: DirectSource[] = [
       parse(pages) {
         const standard = requiredMatch(
           plainText(page(pages, westpacLoan)),
-          /Westpac standard personal loan interest rate of (?<rate>[\d.]+)% p\.a\./u
+          /Westpac standard personal loan interest rate of (?<rate>[\d.]+)% p\.a\./gu
         );
         const ev = requiredMatch(
           plainText(page(pages, westpacEv)),
-          /Our EV personal loan allows you to borrow at a low interest rate of (?<rate>[\d.]+)%/u
+          /Our EV personal loan allows you to borrow at a low interest rate of (?<rate>[\d.]+)%/gu
         );
         return [
           {
@@ -283,7 +323,7 @@ export const additionalSources: DirectSource[] = [
       const text = plainText(page(pages, hbs));
       const match = requiredMatch(
         text,
-        /Mortgage rates Floating (?<floating>[\d.]+)% Fixed 1 year\s*(?<one>[\d.]+)% Fixed 2 years\s*(?<two>[\d.]+)%/u
+        /Mortgage rates Floating (?<floating>[\d.]+)% Fixed 1 year\s*(?<one>[\d.]+)% Fixed 2 years\s*(?<two>[\d.]+)%/gu
       );
       return [null, 12, 24].map((termInMonths, index) => ({
         product: "Residential",
@@ -305,10 +345,8 @@ export const additionalSources: DirectSource[] = [
         rate: percentage(
           requiredMatch(
             text,
-            new RegExp(
-              `${name} Loans: from ([\\d.]+)% on lending up to \\$5m`,
-              "u"
-            )
+            / Loans: from (?<rate>[\d.]+)% on lending up to \$5m/gu,
+            name
           )[1] ?? ""
         ),
         rateType: "from",
@@ -325,7 +363,7 @@ export const additionalSources: DirectSource[] = [
     "mortgage-rates",
     general,
     "Short term bridging 1st mortgages ....from",
-    /RatesInterest Rate\(where a first mortgage residential security is taken\) from (?<rate>[\d.]+)%/u,
+    /RatesInterest Rate\(where a first mortgage residential security is taken\) from (?<rate>[\d.]+)%/gu,
     {
       rateType: "from",
       termInMonths: null,
@@ -366,7 +404,7 @@ export const additionalSources: DirectSource[] = [
           .map((row) =>
             requiredMatch(
               plainText($.html(row)),
-              /^(?<term>\d+ (?:months|years)) - from (?<rate>[\d.]+)%$/u
+              /^(?<term>\d+ (?:months|years)) - from (?<rate>[\d.]+)%$/gu
             )
           ),
         4
@@ -395,7 +433,7 @@ export const additionalSources: DirectSource[] = [
         rate: percentage(
           requiredMatch(
             text,
-            /Residential Variable Rate \(3-12 months\) - from (?<rate>[\d.]+)%/u
+            /Residential Variable Rate \(3-12 months\) - from (?<rate>[\d.]+)%/gu
           )[1] ?? ""
         ),
         termInMonths: null,

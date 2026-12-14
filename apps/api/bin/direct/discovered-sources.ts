@@ -38,7 +38,7 @@ export const discoveredSources: DirectSource[] = [
       const html = page(pages, india);
       const [, effective] = requiredMatch(
         plainText(html),
-        /HOME LOAN RATES effective From (?<date>\d{2}\/\d{2}\/\d{4})/u
+        /HOME LOAN RATES effective From (?<date>\d{2}\/\d{2}\/\d{4})/gu
       );
       return requireCount(
         matchingTable(html, /^Option Rate\*/u).slice(1),
@@ -85,7 +85,7 @@ export const discoveredSources: DirectSource[] = [
           const text = $(row).find("td").eq(1).text().replaceAll(/\s+/gu, " ");
           const match = requiredMatch(
             text,
-            /Floating (?<margin>[\d.]+)% above Bank Base Lending Rate \(BBLR\); Present BBLR: (?<base>[\d.]+)%/u
+            /Floating (?<margin>[\d.]+)% above Bank Base Lending Rate \(BBLR\); Present BBLR: (?<base>[\d.]+)%/gu
           );
           const margin = percentage(match[1] ?? "");
           const base = percentage(match[2] ?? "");
@@ -133,7 +133,7 @@ export const discoveredSources: DirectSource[] = [
       browser: {
         [goldband]: {
           responseType: "links",
-          linkTextPattern: String.raw`INTEREST\s*/\s*STANDARD\s+CHARGES`,
+          linkTextPattern: /INTEREST\s*\/\s*STANDARD\s+CHARGES/u,
           cloudChallenge: true,
         },
       },
@@ -143,11 +143,11 @@ export const discoveredSources: DirectSource[] = [
         const text = pdfText(pages, sourceUrl);
         const [, effective] = requiredMatch(
           text,
-          /Effective (?<date>\d{1,2} \w+ \d{4})/u
+          /Effective (?<date>\d{1,2} \w+ \d{4})/gu
         );
         const match = requiredMatch(
           text,
-          /Gold Band Finance interest rates range between (?<rate>[\d.]+)% and (?<maximum>[\d.]+)%/u
+          /Gold Band Finance interest rates range between (?<rate>[\d.]+)% and (?<maximum>[\d.]+)%/gu
         );
         return [
           {

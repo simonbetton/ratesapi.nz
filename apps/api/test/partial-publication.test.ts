@@ -480,7 +480,7 @@ describe("partial publication SQL persistence", () => {
             parse(pages) {
               const match = requiredMatch(
                 plainText(page(pages, url)),
-                /^Standard rate: (?<rate>[\d.]+)%$/u
+                /^Standard rate: (?<rate>[\d.]+)%$/gu
               );
               return [
                 {

@@ -204,7 +204,7 @@ function primaryFee(html: string, title: string): number {
   }
   const match = requiredMatch(
     text,
-    /(?:Primary card fee|Account fee) - \$(?<value>\d+(?:\.\d+)?) (?<frequency>half[- ]yearly|p\.a\.)/u
+    /(?:Primary card fee|Account fee) - \$(?<value>\d+(?:\.\d+)?) (?<frequency>half[- ]yearly|p\.a\.)/gu
   );
   return Number(match[1]) * (match[2] === "p.a." ? 1 : 2);
 }
