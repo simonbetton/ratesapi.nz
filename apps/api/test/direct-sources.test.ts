@@ -91,6 +91,24 @@ async function fixtureFetch(url: string): Promise<string> {
 }
 
 describe("direct source parsers", () => {
+  test.each([
+    ["mortgage-rates", "Home loans", 4, 8],
+    ["personal-loan-rates", "Unsecured loans", 10, undefined],
+    ["car-loan-rates", "Car loans", 8, 10],
+  ] as const)(
+    "Paraloan reads only the %s disclosure",
+    (dataset, label, rate, maximum) => {
+      const url = "https://www.paraloan.org.nz/costs-of-borrowing.htm";
+      const adapter = source(`paraloan-${dataset}`);
+      expect(adapter.urls).toEqual([url]);
+      const [observation] = adapter.parse(pages);
+      expect(observation).toMatchObject({ rate, sourceUrl: url });
+      expect(observation?.rateMaximum).toBe(maximum);
+      const missing = (pages.get(url) ?? "").replace(label, "Other loans");
+      expect(() => adapter.parse(new Map([[url, missing]]))).toThrow("found 0");
+    }
+  );
+
   test("product labels are literal and require exactly one rate", () => {
     const rate = / (?<value>[\d.]+)%/gu;
     const text = "A+ 5% AA 6%";

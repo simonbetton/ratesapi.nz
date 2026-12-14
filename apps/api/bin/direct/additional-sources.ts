@@ -15,7 +15,7 @@ import type { DirectSource, Observation } from "./types";
 
 const financeNow = "https://www.financenow.co.nz/personal-loans/";
 const financeNowCard = "https://www.financenow.co.nz/credit-cards/now-rewards/";
-const paraloan = "https://www.paraloan.org.nz/26/costs-of-borrowing";
+const paraloan = "https://www.paraloan.org.nz/costs-of-borrowing.htm";
 const westpacLoan = "https://www.westpac.co.nz/personal-loans/";
 const westpacEv = "https://www.westpac.co.nz/personal-loans/ev-loan/";
 const wbs = "https://wbs.net.nz/home-loans/";
