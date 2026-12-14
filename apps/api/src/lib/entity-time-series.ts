@@ -151,10 +151,6 @@ async function getDateRangeTimeSeries<
   startDate: string,
   endDate: string
 ): Promise<EntityTimeSeriesResult<T, ResponseType>> {
-  if (startDate > endDate) {
-    return errorResult<T, ResponseType>(timeSeriesErrors.startAfterEnd());
-  }
-
   const timeSeriesData = await loadTimeSeriesData(
     options.dataType,
     startDate,
@@ -191,7 +187,7 @@ async function getDateRangeTimeSeries<
   );
 }
 
-function filterTimeSeriesByEntityId<T extends EntityRates>(
+export function filterTimeSeriesByEntityId<T extends EntityRates>(
   timeSeriesData: Record<string, T>,
   entityId?: string
 ): Record<string, T> {
@@ -212,7 +208,7 @@ function filterTimeSeriesByEntityId<T extends EntityRates>(
   return filteredTimeSeries;
 }
 
-function filterDataByEntityId<T extends EntityRates>(
+export function filterDataByEntityId<T extends EntityRates>(
   data: T,
   entityId?: string
 ): T {

@@ -4,7 +4,6 @@ import {
   apiErrorResult,
   apiResult,
   errorResult,
-  invalidRequestResult,
   jsonResult,
 } from "../../lib/api-result";
 import type { ApiResult } from "../../lib/api-result";
@@ -28,7 +27,7 @@ import {
   TimeSeriesDateParameter,
   TimeSeriesNotFoundError,
   entityNotFoundError,
-  validateTimeSeriesDateQuery,
+  timeSeriesDateError,
 } from "../../models/api";
 import { PersonalLoanRates } from "../../models/personal-loan-rates";
 import {
@@ -172,8 +171,9 @@ export async function getPersonalLoanRatesTimeSeries(
   env: Environment,
   query: PersonalLoanTimeSeriesQuery = {}
 ): Promise<ApiResult> {
-  if (!validateTimeSeriesDateQuery(query)) {
-    return invalidRequestResult();
+  const dateError = timeSeriesDateError(query);
+  if (dateError) {
+    return errorResult(dateError);
   }
 
   try {

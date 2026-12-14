@@ -30,7 +30,7 @@ import {
   TimeSeriesDateParameter,
   TimeSeriesNotFoundError,
   entityNotFoundError,
-  validateTimeSeriesDateQuery,
+  timeSeriesDateError,
 } from "../../models/api";
 import { MortgageRates } from "../../models/mortgage-rates";
 import {
@@ -217,11 +217,12 @@ export async function getMortgageRatesTimeSeries(
   env: Environment,
   query: MortgageTimeSeriesQuery = {}
 ): Promise<ApiResult> {
-  if (
-    !validateTimeSeriesDateQuery(query) ||
-    hasInvalidTerm(query.termInMonths)
-  ) {
+  if (hasInvalidTerm(query.termInMonths)) {
     return invalidRequestResult();
+  }
+  const dateError = timeSeriesDateError(query);
+  if (dateError) {
+    return errorResult(dateError);
   }
 
   try {

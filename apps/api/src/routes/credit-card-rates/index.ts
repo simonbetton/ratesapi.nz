@@ -4,7 +4,6 @@ import {
   apiErrorResult,
   apiResult,
   errorResult,
-  invalidRequestResult,
   jsonResult,
 } from "../../lib/api-result";
 import type { ApiResult } from "../../lib/api-result";
@@ -28,7 +27,7 @@ import {
   ServerError,
   TimeSeriesDateParameter,
   entityNotFoundError,
-  validateTimeSeriesDateQuery,
+  timeSeriesDateError,
 } from "../../models/api";
 import { CreditCardRates } from "../../models/credit-card-rates";
 import {
@@ -166,8 +165,9 @@ export async function getCreditCardRatesTimeSeries(
   env: Environment,
   query: CreditCardTimeSeriesQuery = {}
 ): Promise<ApiResult> {
-  if (!validateTimeSeriesDateQuery(query)) {
-    return invalidRequestResult();
+  const dateError = timeSeriesDateError(query);
+  if (dateError) {
+    return errorResult(dateError);
   }
 
   try {

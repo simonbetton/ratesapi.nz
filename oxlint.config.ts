@@ -36,8 +36,10 @@ export default defineConfig({
     {
       // Frameworks and tools that load these files require a default export.
       files: [
+        "eslint.oracle.config.mjs",
         "oxlint.config.ts",
         "oxfmt.config.ts",
+        "vitest.config.ts",
         "apps/api/playwright.config.ts",
         "apps/docs/app/**",
         "apps/docs/next.config.mjs",

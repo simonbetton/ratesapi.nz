@@ -6,6 +6,10 @@ import {
   loadHistoricalData,
   loadTimeSeriesData,
 } from "./data-loader";
+import {
+  filterDataByEntityId,
+  filterTimeSeriesByEntityId,
+} from "./entity-time-series";
 import type { Database } from "./environment";
 import { termsOfUse } from "./terms-of-use";
 import { getCurrentTimestamp } from "./transforms";
@@ -87,7 +91,10 @@ async function getSingleDateTimeSeries(
     return errorResult(timeSeriesErrors.noSnapshotForDate(date));
   }
 
-  const filteredData = filterMortgageRates(historicalData, options);
+  const filteredData = filterByTerm(
+    filterDataByEntityId(historicalData, options.institutionId),
+    options.termInMonths
+  );
   const filterError = getSingleDateFilterError(filteredData, options, date);
 
   if (filterError) {
@@ -103,10 +110,6 @@ async function getDateRangeTimeSeries(
   startDate: string,
   endDate: string
 ): Promise<MortgageTimeSeriesResult> {
-  if (startDate > endDate) {
-    return errorResult(timeSeriesErrors.startAfterEnd());
-  }
-
   const timeSeriesData = await loadTimeSeriesData(
     "mortgage-rates",
     startDate,
@@ -119,11 +122,33 @@ async function getDateRangeTimeSeries(
     return errorResult(timeSeriesErrors.noSnapshotInRange(startDate, endDate));
   }
 
-  const timeSeries = hasFilters(options)
-    ? filterMortgageTimeSeries(timeSeriesData, options)
-    : timeSeriesData;
+  const byInstitution = filterTimeSeriesByEntityId(
+    timeSeriesData,
+    options.institutionId
+  );
+  if (options.institutionId && Object.keys(byInstitution).length === 0) {
+    return errorResult(
+      entityNotFoundError(
+        "institution",
+        listPath,
+        "No data found matching the specified institution"
+      )
+    );
+  }
 
-  if (hasFilters(options) && Object.keys(timeSeries).length === 0) {
+  if (!options.termInMonths) {
+    return successResult(byInstitution, availableDates);
+  }
+
+  const timeSeries: Record<string, MortgageRates> = {};
+  for (const [date, data] of Object.entries(byInstitution)) {
+    const filtered = filterByTerm(data, options.termInMonths);
+    if (hasMortgageRates(filtered)) {
+      timeSeries[date] = filtered;
+    }
+  }
+
+  if (Object.keys(timeSeries).length === 0) {
     return errorResult(
       apiError(
         "no_data",
@@ -134,55 +159,6 @@ async function getDateRangeTimeSeries(
   }
 
   return successResult(timeSeries, availableDates);
-}
-
-function filterMortgageTimeSeries(
-  timeSeriesData: Record<string, MortgageRates>,
-  filters: MortgageFilters
-): Record<string, MortgageRates> {
-  const filteredTimeSeries: Record<string, MortgageRates> = {};
-
-  for (const [date, data] of Object.entries(timeSeriesData)) {
-    const filteredData = filterMortgageRates(data, filters);
-
-    if (hasRangeMatch(filteredData, filters)) {
-      filteredTimeSeries[date] = filteredData;
-    }
-  }
-
-  return filteredTimeSeries;
-}
-
-function filterMortgageRates(
-  data: MortgageRates,
-  filters: MortgageFilters
-): MortgageRates {
-  const institutionFilteredData = filterByInstitution(
-    data,
-    filters.institutionId
-  );
-
-  return filterByTerm(institutionFilteredData, filters.termInMonths);
-}
-
-function filterByInstitution(
-  data: MortgageRates,
-  institutionId?: string
-): MortgageRates {
-  if (!institutionId) {
-    return data;
-  }
-
-  const normalizedInstitutionId = institutionId.toLowerCase();
-  const filteredData = structuredClone(data);
-  const filteredInstitutions = data.data.filter(
-    (institution) => institution.id.toLowerCase() === normalizedInstitutionId
-  );
-
-  filteredData.data.length = 0;
-  filteredData.data.push(...filteredInstitutions);
-
-  return filteredData;
 }
 
 function filterByTerm(
@@ -246,20 +222,8 @@ function getSingleDateFilterError(
   return null;
 }
 
-function hasRangeMatch(data: MortgageRates, filters: MortgageFilters): boolean {
-  if (filters.termInMonths) {
-    return hasMortgageRates(data);
-  }
-
-  return data.data.length > 0;
-}
-
 function hasMortgageRates(data: MortgageRates): boolean {
   return data.data.some((institution) => institution.products.length > 0);
-}
-
-function hasFilters(filters: MortgageFilters): boolean {
-  return Boolean(filters.institutionId || filters.termInMonths);
 }
 
 function parseTermInMonths(termInMonths?: string): number | undefined {

@@ -89,7 +89,8 @@ export async function loadHistoricalData<Schema extends TSchema>(
     const result = await stmt.bind(dataType, date).first();
     const data = readStringField(result, "data");
 
-    if (!data) {
+    // An empty string is a stored payload. Let the decoder reject it.
+    if (data === undefined) {
       return null;
     }
 
@@ -167,7 +168,7 @@ export async function loadTimeSeriesData<Schema extends TSchema>(
       const date = readStringField(row, "date");
       const data = readStringField(row, "data");
 
-      if (date && data) {
+      if (date && data !== undefined) {
         timeSeries[date] = parseSchema(schema, fromSavableJson(data));
       }
     }
