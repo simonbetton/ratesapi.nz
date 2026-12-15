@@ -5,8 +5,7 @@
     "jsx": "preserve",
     "types": ["bun"],
     "paths": {
-      "@/*": ["./*"],
-      "fumadocs-mdx:collections/*": ["./.source/*"]
+      "@/*": ["./*"]
     },
     "plugins": [{ "name": "next" }]
   },
@@ -14,8 +13,7 @@
     "next-env.d.ts",
     "**/*.ts",
     "**/*.tsx",
-    ".next/types/**/*.ts",
-    ".source/**/*.ts"
+    ".next/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }

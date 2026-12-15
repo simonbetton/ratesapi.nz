@@ -28,10 +28,6 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Generate docs source
-        working-directory: apps/docs
-        run: bunx fumadocs-mdx
-
       - name: Run Fallow
         uses: fallow-rs/fallow@78d3fa200bb9c467ab301581a550045875a4a0ce # v3.58.0
         with:
