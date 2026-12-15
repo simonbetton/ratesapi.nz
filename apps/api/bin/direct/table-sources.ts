@@ -172,7 +172,9 @@ export const tableSources: DirectSource[] = [
         );
         const terms = new Set<string>();
         for (const [label, value] of entries) {
-          const flexi = label === "NBS Flexi Loan variable interest rate";
+          const flexi = /^NBS Flexi Loan variable interest rate\*?$/u.test(
+            label ?? ""
+          );
           const termInMonths = flexi ? null : termMonths(label ?? "");
           const key = flexi ? "flexi" : String(termInMonths);
           if (
