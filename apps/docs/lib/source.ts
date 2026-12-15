@@ -1,7 +1,8 @@
 import { flattenTree } from "fumadocs-core/page-tree";
 import { createFromSource } from "fumadocs-core/search/server";
 import { loader } from "fumadocs-core/source";
-import { docs } from "fumadocs-mdx:collections/server";
+
+import { docs } from "@/collections";
 
 import { isApiPath, toApiUrl } from "./api-url";
 

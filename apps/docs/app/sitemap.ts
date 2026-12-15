@@ -8,7 +8,7 @@ import { getNavPages } from "@/lib/source";
 export const dynamic = "force-static";
 
 // Each page in the sidebar, so a new page is added automatically. The date is
-// from the last Git commit that changed the page (see source.config.ts). If
+// from the last Git commit that changed the page (see collections.ts). If
 // the build has no Git history, the sitemap has no dates. Google ignores
 // priority and changefreq, so they are not set.
 export default function sitemap(): MetadataRoute.Sitemap {
