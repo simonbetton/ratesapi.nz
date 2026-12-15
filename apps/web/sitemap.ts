@@ -1,7 +1,7 @@
 // Writes /sitemap.xml for the pages of this Worker when Vite builds the site,
 // and serves it in development. Each <lastmod> is the date of the last commit
 // that changed the files the page is made from, like the docs sitemap
-// (apps/docs/source.config.ts). A shallow clone does not have the full
+// (apps/docs/collections.ts). A shallow clone does not have the full
 // history, so its sitemap has no dates instead of incorrect dates.
 //
 // The docs Worker writes /docs/sitemap.xml for the docs pages. robots.txt
