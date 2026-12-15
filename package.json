@@ -14,7 +14,7 @@
       "react": "^19.3.1",
       "react-dom": "^19.3.1",
       "typescript": "^7.0.2",
-      "wrangler": "^4.171.0"
+      "wrangler": "^4.171.1"
     }
   },
   "type": "module",
@@ -33,20 +33,20 @@
     "prepare": "husky"
   },
   "devDependencies": {
-    "@babel/core": "^7",
-    "@babel/eslint-parser": "^7",
+    "@babel/core": "^8.1.5",
+    "@babel/eslint-parser": "^8.1.5",
     "@tanstack/eslint-plugin-oracles": "^0.0.1",
     "@tanstack/oracles": "^0.0.7",
-    "eslint": "^9",
+    "eslint": "^10.16.0",
     "fallow": "^3.54.0",
     "fast-check": "^4",
     "husky": "^9.1.7",
-    "oxfmt": "^0.81.0",
-    "oxlint": "^1.96.0",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
     "react-doctor": "^0.9.23",
     "typescript": "catalog:",
     "ultracite": "^8.3.2",
-    "vitest": "^4.1"
+    "vitest": "^5.1.2"
   },
   "lint-staged": {
     "*.{js,jsx,mjs,ts,tsx,json,jsonc,css,md,mdx}": "ultracite fix"
