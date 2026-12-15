@@ -23,7 +23,7 @@
     "@tanstack/react-start": "latest",
     "@tanstack/router-plugin": "^1.170.1",
     "clsx": "^2.1.1",
-    "lucide-react": "^1.88.0",
+    "lucide-react": "^1.89.0",
     "react": "catalog:",
     "react-dom": "catalog:",
     "tailwind-merge": "^3.7.3",

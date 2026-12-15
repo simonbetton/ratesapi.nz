@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+
 import { pageSchema } from "fumadocs-core/source/schema";
 import { defineDocs } from "fumadocs-mdx/macro";
 
@@ -21,7 +23,23 @@ export const docs = defineDocs({
     },
     // The date of the last commit that changed a page, from the Git history
     // at build time. The sitemap, the JSON-LD and the "Last updated" line use
-    // it. Without Git history, a page has no date.
-    lastModified: true,
+    // it. A shallow clone does not have the full history, so it gives no date
+    // instead of an incorrect date. Without Git, a page has no date. The
+    // `true` type gives pages an optional date, which also holds when it is off.
+    lastModified: hasFullGitHistory() as true,
   },
 });
+
+function hasFullGitHistory(): boolean {
+  try {
+    return (
+      execFileSync("git", ["rev-parse", "--is-shallow-repository"], {
+        encoding: "utf-8",
+        stdio: ["ignore", "pipe", "ignore"],
+      }).trim() === "false"
+    );
+  } catch {
+    // Git is not available, for example in a source archive.
+    return false;
+  }
+}
