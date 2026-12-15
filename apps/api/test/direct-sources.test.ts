@@ -1149,9 +1149,11 @@ describe("rendered major-bank rate tables", () => {
     const adapter = source("nbs-mortgage");
     const rates = adapter.parse(pages);
     expect(rates).toHaveLength(13);
-    expect(rates.filter((rate) => rate.product === "Flexi Loan")).toHaveLength(
-      1
-    );
+    expect(
+      rates
+        .filter((rate) => rate.product === "Flexi Loan")
+        .map((rate) => [rate.termInMonths, rate.rate])
+    ).toEqual([[null, 7.74]]);
     expect(
       rates
         .filter((rate) => rate.termInMonths === 12)
@@ -1161,12 +1163,25 @@ describe("rendered major-bank rate tables", () => {
           rate.condition?.match(/current as of (?<date>[^;]+)/u)?.[1],
         ])
     ).toEqual([
-      ["Residential", 5.19, "8 September 2026 per NBS"],
+      ["Residential", 5.19, "15 December 2026 per NBS"],
       ["Low equity (LVR >80% and <85%)", 5.49, "1 December 2026 per NBS"],
       ["Low equity (LVR >85% and <90%)", 5.94, "1 December 2026 per NBS"],
     ]);
     const url = adapter.urls[0] ?? "";
     const html = pages.get(url) ?? "";
+    // NBS added the footnote marker on 15 December 2026; the earlier label is the same product.
+    expect(
+      adapter
+        .parse(
+          new Map([
+            [
+              url,
+              html.replace("variable interest rate*", "variable interest rate"),
+            ],
+          ])
+        )
+        .filter((rate) => rate.product === "Flexi Loan")
+    ).toHaveLength(1);
     expect(() =>
       adapter.parse(
         new Map([
