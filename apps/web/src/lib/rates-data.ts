@@ -86,8 +86,11 @@ export interface HistorySnapshot {
   rows: RateRow[];
 }
 
-interface RateHistory {
+export interface RateHistory {
+  /** One sample per month, oldest first, ending with the latest stored day. */
   snapshots: HistorySnapshot[];
+  /** The newest stored days, oldest first. */
+  recent: HistorySnapshot[];
   /** Total stored dates in the dataset's history index. */
   storedDays: number;
 }
@@ -249,7 +252,7 @@ export function toRows(category: Category, payload: ApiRates): RateRow[] {
   );
 }
 
-async function fetchJson(url: string): Promise<Loaded<unknown>> {
+export async function fetchJson(url: string): Promise<Loaded<unknown>> {
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
     if (!response.ok) {
@@ -362,9 +365,18 @@ export function pickMonthlySnapshots(
 
 const historyMonths = 12;
 
+const incompleteHistory: Loaded<never> = {
+  status: "error",
+  message: "Some rate history could not be loaded. Try again.",
+};
+
 // Samples monthly single-date snapshots instead of one long range request:
 // each is a small, cheap read, while long ranges decode every stored day.
-async function fetchHistory(category: Category): Promise<Loaded<RateHistory>> {
+export async function fetchHistory(
+  category: Category,
+  months: number,
+  recentCount = 0
+): Promise<Loaded<RateHistory>> {
   // A snapshot is keyed by its persistence day. Partial collections retain the
   // older model lastUpdated, and a collection can finish across UTC midnight.
   const index = await fetchJson(
@@ -373,47 +385,52 @@ async function fetchHistory(category: Category): Promise<Loaded<RateHistory>> {
   if (index.status === "error" || !isTimeSeries(index.value)) {
     return { status: "error", message: "Rate history is unavailable." };
   }
-  const latestDate = index.value.availableDates.toSorted().at(-1);
+  const storedDates = index.value.availableDates.toSorted();
+  const latestDate = storedDates.at(-1);
   if (!latestDate) {
-    return { status: "success", value: { snapshots: [], storedDays: 0 } };
-  }
-  const latest = await fetchSnapshot(category, latestDate);
-  if (!latest) {
-    return { status: "error", message: "Rate history is unavailable." };
-  }
-  const picks = pickMonthlySnapshots(
-    index.value.availableDates,
-    latestDate,
-    historyMonths
-  );
-  const snapshotDates = [...new Set(picks.map((pick) => pick.snapshot))];
-  const fetched = await Promise.all(
-    snapshotDates.map((date) =>
-      date === latestDate ? latest : fetchSnapshot(category, date)
-    )
-  );
-  if (fetched.some((snapshot) => snapshot === null)) {
     return {
-      status: "error",
-      message: "Some rate history could not be loaded. Try again.",
+      status: "success",
+      value: { snapshots: [], recent: [], storedDays: 0 },
     };
   }
-  const rowsBySnapshot = new Map(
-    fetched
-      .filter((snapshot) => snapshot !== null)
-      .map((snapshot) => [snapshot.date, snapshot.rows] as const)
+  const samples = [
+    ...pickMonthlySnapshots(storedDates, latestDate, months),
+    { date: latestDate, snapshot: latestDate },
+  ];
+  const recentDates = recentCount > 0 ? storedDates.slice(-recentCount) : [];
+  const neededDates = new Set([
+    ...samples.map((sample) => sample.snapshot),
+    ...recentDates,
+  ]);
+  const fetched = await Promise.all(
+    [...neededDates].map((date) => fetchSnapshot(category, date))
   );
-  const snapshots: HistorySnapshot[] = [];
-  for (const { date, snapshot } of picks) {
-    const rows = rowsBySnapshot.get(snapshot);
-    if (rows) {
-      snapshots.push({ date, snapshotDate: snapshot, rows });
+  const rowsByDate = new Map<string, RateRow[]>();
+  for (const snapshot of fetched) {
+    if (snapshot) {
+      rowsByDate.set(snapshot.date, snapshot.rows);
     }
   }
-  snapshots.push(latest);
+
+  const snapshots: HistorySnapshot[] = [];
+  for (const { date, snapshot } of samples) {
+    const rows = rowsByDate.get(snapshot);
+    if (!rows) {
+      return incompleteHistory;
+    }
+    snapshots.push({ date, snapshotDate: snapshot, rows });
+  }
+  const recent: HistorySnapshot[] = [];
+  for (const date of recentDates) {
+    const rows = rowsByDate.get(date);
+    if (!rows) {
+      return incompleteHistory;
+    }
+    recent.push({ date, snapshotDate: date, rows });
+  }
   return {
     status: "success",
-    value: { snapshots, storedDays: index.value.availableDates.length },
+    value: { snapshots, recent, storedDays: storedDates.length },
   };
 }
 
@@ -438,7 +455,7 @@ export function loadHistory(
   const key = `${category}:${latestDate}`;
   let promise = historyCache.get(key);
   if (!promise || options.retry) {
-    promise = fetchHistory(category);
+    promise = fetchHistory(category, historyMonths);
     historyCache.set(key, promise);
   }
   return promise;

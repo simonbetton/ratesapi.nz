@@ -11,8 +11,11 @@ export function SiteHeader({ home = false }: { home?: boolean }) {
           <span>Rates API</span>
         </a>
         <div className="header-actions">
-          {home && (
+          {home ? (
             <nav aria-label="Main navigation">
+              <a className="nav-secondary" href="/analysis">
+                Analysis
+              </a>
               <a className="nav-secondary" href="#endpoints">
                 Endpoints
               </a>
@@ -30,6 +33,21 @@ export function SiteHeader({ home = false }: { home?: boolean }) {
               </a>
               <a className="nav-start" href="#quickstart">
                 Try the API <span aria-hidden="true">→</span>
+              </a>
+            </nav>
+          ) : (
+            <nav aria-label="Main navigation">
+              <a className="nav-secondary" href="/">
+                Home
+              </a>
+              <a className="nav-secondary" href="/analysis">
+                Analysis
+              </a>
+              <a className="nav-secondary" href={apiLinks.source}>
+                GitHub
+              </a>
+              <a className="nav-docs" href={apiLinks.docs}>
+                API docs <span aria-hidden="true">↗</span>
               </a>
             </nav>
           )}

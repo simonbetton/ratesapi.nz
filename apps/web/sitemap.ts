@@ -41,6 +41,16 @@ export const sitemapPages: SitemapPage[] = [
     sources: ["src/routes/about.tsx", "src/content/about.ts"],
   },
   {
+    path: "/analysis",
+    sources: [
+      "src/routes/analysis.tsx",
+      "src/content/analysis.ts",
+      "src/components/dashboard",
+      "src/lib/dashboard-analytics.ts",
+      "src/lib/dashboard-data.ts",
+    ],
+  },
+  {
     path: "/contact",
     sources: ["src/routes/contact.tsx", "src/content/contact.ts"],
   },

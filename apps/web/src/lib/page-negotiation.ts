@@ -6,6 +6,7 @@
 // 404 for a path that does not, in JSON when it asks for JSON.
 
 import { aboutPage } from "../content/about";
+import { analysisPage } from "../content/analysis";
 import { contactPage } from "../content/contact";
 import { privacyPage } from "../content/privacy";
 import { homepageMarkdown, notFoundMarkdown } from "./homepage-markdown";
@@ -15,7 +16,7 @@ import { pageMarkdown } from "./page-content";
 import { siteOrigin } from "./site-urls";
 
 /** The text pages. Each one has a route in src/routes with the same path. */
-export const contentPages = [aboutPage, contactPage, privacyPage];
+export const contentPages = [aboutPage, analysisPage, contactPage, privacyPage];
 
 // TanStack Start's server functions (TSS_SERVER_FN_BASE). They are not pages.
 const serverFunctionBase = "/_serverFn/";

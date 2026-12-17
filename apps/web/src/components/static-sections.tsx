@@ -455,6 +455,7 @@ const footerLinkGroups = [
     id: "footer-product",
     label: "Product",
     links: [
+      ["Analysis dashboard", "/analysis"],
       ["OpenAPI JSON", apiLinks.openapiJson],
       ["MCP endpoint", apiLinks.mcpDocs],
       ["llms.txt", apiLinks.llmsTxt],

@@ -53,6 +53,7 @@ The API stores at most one snapshot per dataset per UTC day, and only on days wh
 | `/openapi.json` | OpenAPI document for SDK and tool generators (also at `/openapi/json`) |
 | `POST /api/v1/mcp` | [Model Context Protocol](https://modelcontextprotocol.io) endpoint with read-only tools for each category |
 | `/llms.txt` | Plain-text index of the documentation pages, with when-to-use guidance for agents |
+| `/analysis` | Interactive analysis dashboard for mortgage, personal loan, car loan, and credit card rates |
 | `/about`, `/contact`, `/privacy` | Who runs Rates API, how to reach the project, and the privacy notice |
 
 Every error is JSON with `code`, `error` (a stable code), `message`, `hint`, and `documentationUrl`, including for API paths that don't exist. The landing page answers `Accept: text/markdown` with Markdown (and `Vary: Accept`) on every page, including its 404s.

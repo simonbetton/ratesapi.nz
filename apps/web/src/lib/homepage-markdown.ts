@@ -78,6 +78,7 @@ const forAgents = [
 const morePages = [
   "## More",
   [
+    `- [Analysis dashboard](${siteOrigin}/analysis)`,
     `- [Documentation](${apiLinks.docs})`,
     `- [About Rates API](${siteOrigin}/about)`,
     `- [Contact](${siteOrigin}/contact)`,
