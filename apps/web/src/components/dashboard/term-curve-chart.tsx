@@ -6,6 +6,7 @@ import { Chart } from "@tanstack/react-charts/core";
 import { scaleLinear, scalePoint } from "d3-scale";
 import { useMemo, useState } from "react";
 
+import { trackEvent, trackThrottledEvent } from "../../lib/analytics";
 import {
   dashboardChartTheme,
   dashboardMotionRenderer,
@@ -459,7 +460,16 @@ export function TermCurveCard({
       headerAction={
         <SegmentedControl
           label="Yield curve mode"
-          onChange={setMode}
+          onChange={(nextMode) => {
+            if (nextMode !== mode) {
+              trackEvent("analysis_chart_mode_change", {
+                chart: "term_curve",
+                category: "mortgage",
+                mode: nextMode,
+              });
+            }
+            setMode(nextMode);
+          }}
           options={[
             { id: "market-band", label: "Market band" },
             {
@@ -507,9 +517,34 @@ export function TermCurveCard({
             ariaLabel="New Zealand mortgage term and yield curve chart"
             definition={showSpread ? spreadDefinition : bandDefinition}
             height={275}
+            onFocusGroupChange={(hovered) => {
+              const datum = hovered[0]?.datum as TermCurveBandPoint | undefined;
+              if (!datum) {
+                return;
+              }
+              trackThrottledEvent(
+                "analysis-hover:term_curve",
+                `${mode}:${datum.term}`,
+                1000,
+                "analysis_chart_hover",
+                {
+                  chart: "term_curve",
+                  category: "mortgage",
+                  mode,
+                  term: datum.term,
+                }
+              );
+            }}
             onSelect={(point) => {
               const datum = point?.datum as TermCurveBandPoint | undefined;
               if (datum && onSelectTerm) {
+                trackEvent("analysis_chart_select", {
+                  chart: "term_curve",
+                  category: "mortgage",
+                  mode,
+                  term: datum.term,
+                  selected: activeTerm !== datum.term,
+                });
                 onSelectTerm(datum.term);
               }
             }}

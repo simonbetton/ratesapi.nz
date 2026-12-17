@@ -2,6 +2,7 @@ import { ArrowUpRight, Play } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
+import { trackEvent } from "../lib/analytics";
 import {
   exampleResponse,
   languages,
@@ -32,7 +33,16 @@ const responseNotes: Record<RequestState["status"], ReactNode> = {
       <code>lastUpdated</code> can stay the same after unchanged or partial
       collections. <code>timestamp</code> shows when the API generated this
       response. For dataset freshness, see <code>lastChecked</code> and{" "}
-      <code>stale</code> in the <a href={apiLinks.health}>health endpoint</a>.
+      <code>stale</code> in the{" "}
+      <a
+        href={apiLinks.health}
+        onClick={() =>
+          trackEvent("hero_demo_health_click", { source: "success_note" })
+        }
+      >
+        health endpoint
+      </a>
+      .
     </>
   ),
   error: "No live data loaded. You can retry using Run request.",
@@ -53,6 +63,10 @@ export function DemoPlayer() {
   const loading = request.status === "loading";
 
   async function runRequest() {
+    trackEvent("hero_demo_run_request", {
+      language,
+      term: term || "all",
+    });
     setRequest({ status: "loading" });
     setRequest(await fetchMortgageRates(term));
   }
@@ -81,13 +95,31 @@ export function DemoPlayer() {
                   type="button"
                   key={item}
                   aria-pressed={language === item}
-                  onClick={() => setLanguage(item)}
+                  onClick={() => {
+                    if (language !== item) {
+                      trackEvent("hero_demo_language_select", {
+                        language: item,
+                        term: term || "all",
+                      });
+                    }
+                    setLanguage(item);
+                  }}
                 >
                   {item}
                 </button>
               ))}
             </div>
-            <CopyButton key={snippet} text={snippet} />
+            <CopyButton
+              key={snippet}
+              onCopy={(copied) =>
+                trackEvent("hero_demo_copy", {
+                  language,
+                  term: term || "all",
+                  copied,
+                })
+              }
+              text={snippet}
+            />
           </div>
           <div className="request-filter">
             <label htmlFor="mortgage-term">Mortgage term</label>
@@ -96,7 +128,12 @@ export function DemoPlayer() {
               value={term}
               disabled={loading}
               onChange={(event) => {
-                setTerm(event.target.value);
+                const nextTerm = event.target.value;
+                trackEvent("hero_demo_term_change", {
+                  term: nextTerm || "all",
+                  language,
+                });
+                setTerm(nextTerm);
                 setRequest({ status: "example" });
               }}
             >
@@ -128,7 +165,17 @@ export function DemoPlayer() {
               <Play size={14} aria-hidden="true" />
               {loading ? "Requesting…" : "Run request"}
             </button>
-            <a href={requestUrl(term)} target="_blank" rel="noreferrer">
+            <a
+              href={requestUrl(term)}
+              onClick={() =>
+                trackEvent("hero_demo_endpoint_click", {
+                  term: term || "all",
+                  language,
+                })
+              }
+              target="_blank"
+              rel="noreferrer"
+            >
               Open endpoint <ArrowUpRight size={14} aria-hidden="true" />
               <span className="sr-only"> (new tab)</span>
             </a>
@@ -153,7 +200,16 @@ export function DemoPlayer() {
             <div className="request-error" role="alert">
               <strong>Request unavailable</strong>
               <p>{request.message}</p>
-              <a href={apiLinks.health} target="_blank" rel="noreferrer">
+              <a
+                href={apiLinks.health}
+                onClick={() =>
+                  trackEvent("hero_demo_health_click", {
+                    source: "error_alert",
+                  })
+                }
+                target="_blank"
+                rel="noreferrer"
+              >
                 Check service health <span className="sr-only">(new tab)</span>
               </a>
             </div>

@@ -24,6 +24,7 @@
     "@tanstack/react-router-ssr-query": "latest",
     "@tanstack/react-start": "latest",
     "@tanstack/router-plugin": "^1.170.1",
+    "@vercel/analytics": "^2.0.1",
     "clsx": "^2.1.1",
     "d3-array": "3.2.4",
     "d3-scale": "4.0.2",

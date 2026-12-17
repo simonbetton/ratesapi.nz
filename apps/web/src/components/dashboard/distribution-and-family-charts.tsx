@@ -6,6 +6,7 @@ import { scaleBand, scaleLinear } from "d3-scale";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { useMemo } from "react";
 
+import { trackEvent, trackThrottledEvent } from "../../lib/analytics";
 import {
   dashboardChartTheme,
   dashboardMotionRenderer,
@@ -47,9 +48,11 @@ interface StackedBinDatum {
 }
 
 export function RateDistributionCard({
+  category,
   bins,
   medianRate,
 }: {
+  category: Category;
   bins: readonly DistributionBin[];
   medianRate: number | null;
 }) {
@@ -229,6 +232,34 @@ export function RateDistributionCard({
             ariaLabel="Rate distribution histogram stacked by Big 5 banks and challenger lenders"
             definition={definition}
             height={250}
+            onFocusGroupChange={(hovered) => {
+              const datum = hovered[0]?.datum as StackedBinDatum | undefined;
+              if (!datum) {
+                return;
+              }
+              trackThrottledEvent(
+                "analysis-hover:rate_distribution",
+                datum.range,
+                1000,
+                "analysis_chart_hover",
+                {
+                  chart: "rate_distribution",
+                  category,
+                  range: datum.range,
+                }
+              );
+            }}
+            onSelect={(point) => {
+              const datum = point?.datum as StackedBinDatum | undefined;
+              if (!datum) {
+                return;
+              }
+              trackEvent("analysis_chart_select", {
+                chart: "rate_distribution",
+                category,
+                range: datum.range,
+              });
+            }}
             renderer={dashboardMotionRenderer}
           />
         </div>
@@ -411,9 +442,29 @@ export function CrossFamilyCard({
             ariaLabel="Cross-family New Zealand interest rates comparison across mortgages, personal loans, car loans, and credit cards"
             definition={definition}
             height={250}
+            onFocusGroupChange={(hovered) => {
+              const datum = hovered[0]?.datum as CrossFamilyMetric | undefined;
+              if (!datum) {
+                return;
+              }
+              trackThrottledEvent(
+                "analysis-hover:cross_family",
+                datum.category,
+                1000,
+                "analysis_chart_hover",
+                {
+                  chart: "cross_family",
+                  category: datum.category,
+                }
+              );
+            }}
             onSelect={(point) => {
               const datum = point?.datum as CrossFamilyMetric | undefined;
               if (datum) {
+                trackEvent("analysis_chart_select", {
+                  chart: "cross_family",
+                  category: datum.category,
+                });
                 onSelectCategory(datum.category);
               }
             }}
@@ -426,11 +477,13 @@ export function CrossFamilyCard({
 }
 
 export function RecentChangesCard({
+  category,
   events,
   cuts,
   hikes,
   onSelectProvider,
 }: {
+  category: Category;
   events: readonly RateChangeEvent[];
   cuts: number;
   hikes: number;
@@ -469,7 +522,16 @@ export function RecentChangesCard({
                 <button
                   aria-label={`Filter table to ${event.provider}: ${event.product} changed from ${formatRate(event.previousRate)} to ${formatRate(event.currentRate)}`}
                   className="dash-change-row"
-                  onClick={() => onSelectProvider(event.providerId)}
+                  onClick={() => {
+                    trackEvent("analysis_recent_change_click", {
+                      category,
+                      provider_id: event.providerId,
+                      provider: event.provider,
+                      delta_bps: event.deltaBps,
+                      direction: isCut ? "cut" : "hike",
+                    });
+                    onSelectProvider(event.providerId);
+                  }}
                   type="button"
                 >
                   <div className="dash-change-meta">

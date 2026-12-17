@@ -1,5 +1,6 @@
 import { ArrowRight, Check } from "lucide-react";
 
+import { trackEvent } from "../lib/analytics";
 import { DemoPlayer } from "./demo-player";
 import { apiLinks, heroContent } from "./rates-api-content";
 
@@ -17,14 +18,41 @@ export function HeroSection() {
             {heroContent.description}
           </p>
           <div className="hero-actions">
-            <a className="primary-link" href="#quickstart">
+            <a
+              className="primary-link"
+              href="#quickstart"
+              onClick={() =>
+                trackEvent("hero_cta_click", {
+                  cta: "quickstart",
+                  href: "#quickstart",
+                })
+              }
+            >
               Make your first request{" "}
               <ArrowRight size={17} aria-hidden="true" />
             </a>
-            <a className="text-link" href="/analysis">
+            <a
+              className="text-link"
+              href="/analysis"
+              onClick={() =>
+                trackEvent("hero_cta_click", {
+                  cta: "analysis_dashboard",
+                  href: "/analysis",
+                })
+              }
+            >
               Open analysis dashboard <span aria-hidden="true">→</span>
             </a>
-            <a className="text-link" href={apiLinks.quickstart}>
+            <a
+              className="text-link"
+              href={apiLinks.quickstart}
+              onClick={() =>
+                trackEvent("hero_cta_click", {
+                  cta: "api_docs",
+                  href: apiLinks.quickstart,
+                })
+              }
+            >
               Explore the API docs <span aria-hidden="true">↗</span>
             </a>
           </div>

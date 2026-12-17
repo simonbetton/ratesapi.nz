@@ -1,4 +1,5 @@
 import { createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
+import { Analytics } from "@vercel/analytics/react";
 import type { ReactNode } from "react";
 
 import { NotFoundPage } from "#/components/not-found-page";
@@ -69,6 +70,7 @@ function RootDocument({ children }: { children: ReactNode }) {
       </head>
       <body className="overflow-x-hidden bg-white font-sans text-[#131e40] antialiased [-webkit-tap-highlight-color:transparent] [text-rendering:optimizeLegibility]">
         {children}
+        <Analytics />
         <Scripts />
       </body>
     </html>
