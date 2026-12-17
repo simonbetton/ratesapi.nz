@@ -212,17 +212,17 @@ function createBandCurveDefinition(
 ) {
   const terms = points.map((d) => d.short);
   const [yMin, yMax] = niceRateBounds(
-    points.flatMap((d) => [d.lowest, d.highest])
+    points.flatMap((d) => [d.lowest, d.p90 ?? d.highest])
   );
   return defineChart(
     {
       marks: [
         areaY(points, {
-          id: "curve-minmax-band",
+          id: "curve-p10-p90-band",
           key: (d) => d.short,
           x: "short",
           y1: "lowest",
-          y2: "highest",
+          y2: (d) => d.p90 ?? d.highest,
           fill: chartPalette.chart1,
           fillOpacity: 0.09,
           curve: smoothCurve,
@@ -445,8 +445,8 @@ export function TermCurveCard({
     <DashboardCard
       description={
         showSpread
-          ? "Median equity-backed special rate compared against standard advertised rates"
-          : "Floating to 5-year fixed curve with min–max and IQR bands (click any term point to filter)"
+          ? "Median ≥20%-equity rate (including ASB, BNZ, Westpac equity tiers) vs. standard rates"
+          : "Floating to 5-year fixed curve with IQR (25th–75th) and 90th-percentile bands (click any term point to filter)"
       }
       footer={
         <CurveFooterInsight
@@ -479,12 +479,12 @@ export function TermCurveCard({
             ? [
                 {
                   key: "special",
-                  label: "Special median",
+                  label: "≥20% equity / Special",
                   color: chartPalette.chart3,
                 },
                 {
                   key: "standard",
-                  label: "Standard median",
+                  label: "Standard / <20% equity",
                   color: chartPalette.chart2,
                 },
               ]
@@ -493,7 +493,7 @@ export function TermCurveCard({
                 { key: "median", label: "Median", color: chartPalette.chart2 },
                 {
                   key: "band",
-                  label: "IQR & Min–Max",
+                  label: "IQR & 90th pct band",
                   color: chartPalette.chart1,
                 },
               ]

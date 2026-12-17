@@ -16,6 +16,8 @@ import {
   filterDashboardRows,
   formatBps,
   formatDeltaPercent,
+  isEquityBackedSpecial,
+  isPromotionalOrClosedMortgage,
   percentile,
   sliceSnapshotsByWindow,
 } from "../src/lib/dashboard-analytics";
@@ -384,5 +386,115 @@ describe("dashboard analytics", () => {
       },
     ]);
     expect(plans.map((item) => item.plan)).toEqual(["Secured", "Unsecured"]);
+  });
+
+  test("excludes eco top-up and closed mortgage offers by default, and classifies >=20% equity tiers across all Big 5 banks", () => {
+    const extended: RateRow[] = [
+      ...mortgageRows,
+      {
+        key: "anz-good-energy",
+        providerId: "institution:anz",
+        provider: "ANZ",
+        product: "Good Energy - Up to $80K",
+        rate: 1,
+        group: "3 years",
+        term: "3 years",
+        termInMonths: 36,
+        condition: "Eligible Good Energy home loan top-ups only.",
+      },
+      {
+        key: "westpac-greater-choices",
+        providerId: "institution:westpac",
+        provider: "Westpac",
+        product: "Greater Choices",
+        rate: 0,
+        group: "5 years",
+        term: "5 years",
+        termInMonths: 60,
+      },
+      {
+        key: "asb-back-my-build",
+        providerId: "institution:asb",
+        provider: "ASB",
+        product: "Back My Build",
+        rate: 3.34,
+        group: "Variable floating",
+        term: "Variable floating",
+        termInMonths: null,
+        condition: "Closed to new applications.",
+      },
+      {
+        key: "asb-standard-20",
+        providerId: "institution:asb",
+        provider: "ASB",
+        product: "Standard",
+        rate: 4.99,
+        group: "1 year",
+        term: "1 year",
+        termInMonths: 12,
+        condition:
+          "Minimum 20% equity; a low equity margin may apply below 20%.",
+      },
+      {
+        key: "kiwibank-low-equity",
+        providerId: "institution:kiwibank",
+        provider: "Kiwibank",
+        product: "Standard",
+        rate: 5.89,
+        group: "1 year",
+        term: "1 year",
+        termInMonths: 12,
+        condition: "Less than 20% equity.",
+      },
+    ];
+
+    const ecoRow = extended.find((r) => r.key === "anz-good-energy");
+    const closedRow = extended.find((r) => r.key === "asb-back-my-build");
+    const asbEquity = extended.find((r) => r.key === "asb-standard-20");
+    const kiwiLowEquity = extended.find((r) => r.key === "kiwibank-low-equity");
+    if (!ecoRow || !closedRow || !asbEquity || !kiwiLowEquity) {
+      throw new Error("Missing test rows");
+    }
+
+    expect(isPromotionalOrClosedMortgage(ecoRow)).toBe(true);
+    expect(isPromotionalOrClosedMortgage(closedRow)).toBe(true);
+    expect(isPromotionalOrClosedMortgage(asbEquity)).toBe(false);
+
+    expect(isEquityBackedSpecial(asbEquity)).toBe(true);
+    expect(isEquityBackedSpecial(kiwiLowEquity)).toBe(false);
+
+    const allTermsDefault = filterDashboardRows(
+      extended,
+      { ...defaultDashboardFilters("mortgage"), term: "" },
+      { ignoreTerm: true }
+    );
+    expect(allTermsDefault.some((r) => r.key === "anz-good-energy")).toBe(
+      false
+    );
+    expect(
+      allTermsDefault.some((r) => r.key === "westpac-greater-choices")
+    ).toBe(false);
+    expect(allTermsDefault.some((r) => r.key === "asb-back-my-build")).toBe(
+      false
+    );
+
+    const allTermsWithPromo = filterDashboardRows(
+      extended,
+      {
+        ...defaultDashboardFilters("mortgage"),
+        term: "",
+        includePromoAndClosed: true,
+      },
+      { ignoreTerm: true }
+    );
+    expect(allTermsWithPromo.some((r) => r.key === "anz-good-energy")).toBe(
+      true
+    );
+    expect(
+      allTermsWithPromo.some((r) => r.key === "westpac-greater-choices")
+    ).toBe(true);
+    expect(allTermsWithPromo.some((r) => r.key === "asb-back-my-build")).toBe(
+      true
+    );
   });
 });

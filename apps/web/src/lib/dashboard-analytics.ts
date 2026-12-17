@@ -15,6 +15,8 @@ export interface DashboardFilterState extends RateFilters {
   preset: LenderPreset;
   window: TimeWindow;
   selectedProviderId: string | null;
+  /** When false (default), excludes 0–1% eco top-ups and closed-to-new-applications offers from mortgage analytics. */
+  includePromoAndClosed: boolean;
 }
 
 export const defaultComparisonTerms = [
@@ -39,11 +41,50 @@ export function defaultDashboardFilters(
     preset: "all",
     window: "12m",
     selectedProviderId: null,
+    includePromoAndClosed: false,
   };
 }
 
 export function isSpecialProduct(product: string) {
   return /\bspecial\b/iu.test(product);
+}
+
+/**
+ * Identifies mortgage rows that distort residential home-loan benchmarks:
+ * products explicitly closed to new applications, and capped green/eco top-up
+ * sub-loans (e.g. 0%–1% for solar/EVs/heat pumps requiring an existing loan).
+ */
+export function isPromotionalOrClosedMortgage(row: RateRow): boolean {
+  const condition = row.condition ?? "";
+  if (/\bclosed to new\b/iu.test(condition)) {
+    return true;
+  }
+  if (
+    /\b(?:good energy|better homes|better future|greater choices|warm up|eco|green home|top[- ]?up)\b/iu.test(
+      row.product
+    )
+  ) {
+    return true;
+  }
+  return row.rate !== null && row.rate <= 2.5;
+}
+
+/**
+ * Classifies ≥20%-equity ("Special") mortgage rates across all NZ banks,
+ * including lenders like ASB, BNZ, and Westpac that name their ≥20% equity
+ * tier "Standard" or "Choices Fixed" rather than "Special".
+ */
+export function isEquityBackedSpecial(row: RateRow): boolean {
+  if (isSpecialProduct(row.product)) {
+    return true;
+  }
+  const condition = row.condition ?? "";
+  if (/\bless than 20%\b/iu.test(condition)) {
+    return false;
+  }
+  return /\b(?:minimum 20% equity|at least 20% equity|below 20% equity|below 20%\b|lvr.{0,10}80%)\b/iu.test(
+    condition
+  );
 }
 
 /** Applies standard RateFilters plus the dashboard lender preset and selected lender. */
@@ -56,12 +97,22 @@ export function filterDashboardRows(
     query: filters.query,
     term: options.ignoreTerm ? "" : filters.term,
     plan: filters.plan,
-    specialsOnly: filters.specialsOnly,
+    specialsOnly: false,
     balanceTransferOnly: filters.balanceTransferOnly,
     bigFiveOnly: filters.preset === "big-five",
   };
   const base = filterRows(rows, effective);
   return base.filter((row) => {
+    if (
+      !filters.includePromoAndClosed &&
+      row.term !== undefined &&
+      isPromotionalOrClosedMortgage(row)
+    ) {
+      return false;
+    }
+    if (filters.specialsOnly && !isEquityBackedSpecial(row)) {
+      return false;
+    }
     if (filters.preset === "challengers" && isBigFiveBank(row.providerId)) {
       return false;
     }
@@ -388,9 +439,11 @@ export interface TermCurveBandPoint {
   term: string;
   short: string;
   lowest: number | null;
+  p10: number | null;
   q1: number | null;
   median: number | null;
   q3: number | null;
+  p90: number | null;
   highest: number | null;
   specialLowest: number | null;
   specialMedian: number | null;
@@ -407,11 +460,11 @@ export function buildTermCurveBands(
     const matching = rows.filter((row) => row.term === term);
     const rates = matching.map((row) => row.rate).filter(hasValue);
     const specialRates = matching
-      .filter((row) => isSpecialProduct(row.product))
+      .filter((row) => isEquityBackedSpecial(row))
       .map((row) => row.rate)
       .filter(hasValue);
     const standardRates = matching
-      .filter((row) => !isSpecialProduct(row.product))
+      .filter((row) => !isEquityBackedSpecial(row))
       .map((row) => row.rate)
       .filter(hasValue);
 
@@ -426,9 +479,11 @@ export function buildTermCurveBands(
       term,
       short,
       lowest: rates.length > 0 ? Math.min(...rates) : null,
+      p10: percentile(rates, 0.1),
       q1: percentile(rates, 0.25),
       median: median(rates),
       q3: percentile(rates, 0.75),
+      p90: percentile(rates, 0.9),
       highest: rates.length > 0 ? Math.max(...rates) : null,
       specialLowest: specialRates.length > 0 ? Math.min(...specialRates) : null,
       specialMedian,
@@ -491,11 +546,11 @@ export function buildLenderComparison(
     }
 
     const specialRates = sorted
-      .filter((row) => isSpecialProduct(row.product))
+      .filter((row) => isEquityBackedSpecial(row))
       .map((row) => row.rate)
       .filter(hasValue);
     const standardRates = sorted
-      .filter((row) => !isSpecialProduct(row.product))
+      .filter((row) => !isEquityBackedSpecial(row))
       .map((row) => row.rate)
       .filter(hasValue);
 
@@ -636,6 +691,9 @@ export function buildCrossFamilySummary(
       continue;
     }
     const filtered = snapshot.rows.filter((row) => {
+      if (item.id === "mortgage" && isPromotionalOrClosedMortgage(row)) {
+        return false;
+      }
       if (preset === "big-five") {
         return isBigFiveBank(row.providerId);
       }

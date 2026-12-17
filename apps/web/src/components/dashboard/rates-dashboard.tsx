@@ -25,6 +25,7 @@ import {
   defaultDashboardFilters,
   detectRecentRateChanges,
   filterDashboardRows,
+  isPromotionalOrClosedMortgage,
 } from "../../lib/dashboard-analytics";
 import type {
   DashboardFilterState,
@@ -268,6 +269,7 @@ function DashboardFilterBar({
     filters.specialsOnly !== defaults.specialsOnly ||
     filters.balanceTransferOnly !== defaults.balanceTransferOnly ||
     filters.preset !== defaults.preset ||
+    filters.includePromoAndClosed !== defaults.includePromoAndClosed ||
     filters.selectedProviderId !== null;
 
   return (
@@ -306,7 +308,21 @@ function DashboardFilterBar({
                 }
                 type="checkbox"
               />
-              <span>Specials only</span>
+              <span>≥20% equity / Specials</span>
+            </label>
+            <label
+              className="dash-checkbox"
+              title="Include 0%–1% green/eco top-up sub-loans and offers marked closed to new applications"
+            >
+              <input
+                checked={filters.includePromoAndClosed}
+                name="include-promo-closed"
+                onChange={(event) =>
+                  onChange({ includePromoAndClosed: event.target.checked })
+                }
+                type="checkbox"
+              />
+              <span>Include eco top-ups & closed</span>
             </label>
           </>
         )}
@@ -488,6 +504,14 @@ function DashboardWorkspace({
     [comparisonRows]
   );
 
+  const excludedPromoCount = useMemo(
+    () =>
+      category === "mortgage" && !filters.includePromoAndClosed
+        ? snapshot.rows.filter(isPromotionalOrClosedMortgage).length
+        : 0,
+    [category, filters.includePromoAndClosed, snapshot.rows]
+  );
+
   return (
     <div
       aria-busy={stale}
@@ -621,6 +645,8 @@ function DashboardWorkspace({
         Live data from <code>GET {categoryInfo(category).path}</code> · Last
         changed {updatedNzFormat.format(new Date(snapshot.lastUpdated))} (NZ
         time). Statistics and charts use advertised minimum rates for ranges.
+        {excludedPromoCount > 0 &&
+          ` Excluding ${excludedPromoCount} capped green/eco top-up and closed-to-new-applications offers by default (toggle above to include).`}{" "}
         Rates are indicative; confirm directly with the lender before acting.
       </p>
     </div>

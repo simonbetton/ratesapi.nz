@@ -23,7 +23,11 @@ import { formatBps, formatDeltaPercent } from "../../lib/dashboard-analytics";
 import type { MarketKpis, TimeWindow } from "../../lib/dashboard-analytics";
 import type { HealthDataSet } from "../../lib/dashboard-data";
 import type { Category } from "../../lib/rates-data";
-import { formatRate, hasValue } from "../../lib/rates-stats";
+import {
+  formatAdvertisedRate,
+  formatRate,
+  hasValue,
+} from "../../lib/rates-stats";
 import { cn } from "../../lib/utils";
 
 const windowLabels: Record<TimeWindow, string> = {
@@ -167,6 +171,17 @@ function FreshnessDetail({
   );
 }
 
+function formatLowestSubtitle(lowest: MarketKpis["lowest"]): string {
+  if (!lowest) {
+    return "No matching rates";
+  }
+  const base = `${lowest.provider} · ${lowest.product}`;
+  if (lowest.rateType === "range" && hasValue(lowest.rateMaximum)) {
+    return `${base} (${formatAdvertisedRate(lowest)})`;
+  }
+  return base;
+}
+
 export function KpiStrip({
   category,
   kpis,
@@ -217,11 +232,7 @@ export function KpiStrip({
             points={kpis.lowestSparkline}
           />
         </div>
-        <p className="dash-kpi-sub">
-          {kpis.lowest
-            ? `${kpis.lowest.provider} · ${kpis.lowest.product}`
-            : "No matching rates"}
-        </p>
+        <p className="dash-kpi-sub">{formatLowestSubtitle(kpis.lowest)}</p>
       </article>
 
       <article className="dash-kpi-card">
