@@ -10,6 +10,7 @@ import {
 import { Suspense, use, useDeferredValue, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
+import { trackEvent, trackThrottledEvent } from "../lib/analytics";
 import { seriesColors } from "../lib/chart-palette";
 import { useInViewOnce } from "../lib/dom-hooks";
 import {
@@ -73,7 +74,11 @@ export function RatesExplorer() {
           sort the latest rows, spot the lowest rate in each set, and see how
           rates have moved over the past year. Want yield curves, lender
           spreads, and distribution analytics?{" "}
-          <a className="text-link" href="/analysis">
+          <a
+            className="text-link"
+            href="/analysis"
+            onClick={() => trackEvent("explorer_analysis_link_click")}
+          >
             Open the full analysis dashboard →
           </a>
         </p>
@@ -95,6 +100,7 @@ function ExplorerApp({ inView }: { inView: boolean }) {
   const stale = shownCategory !== category;
 
   function retry() {
+    trackEvent("explorer_retry", { category: shownCategory, target: "latest" });
     forgetCategory(shownCategory);
     setAttempt((current) => current + 1);
   }
@@ -112,7 +118,12 @@ function ExplorerApp({ inView }: { inView: boolean }) {
             <button
               aria-pressed={category === item.id}
               key={item.id}
-              onClick={() => setCategory(item.id)}
+              onClick={() => {
+                if (category !== item.id) {
+                  trackEvent("explorer_category_select", { category: item.id });
+                }
+                setCategory(item.id);
+              }}
               type="button"
             >
               {item.label}
@@ -122,6 +133,12 @@ function ExplorerApp({ inView }: { inView: boolean }) {
         <a
           className="explorer-endpoint"
           href={apiUrl(categoryInfo(category).path)}
+          onClick={() =>
+            trackEvent("explorer_endpoint_click", {
+              category,
+              path: categoryInfo(category).path,
+            })
+          }
           rel="noreferrer"
           target="_blank"
         >
@@ -219,7 +236,7 @@ function CategoryData({
         {category === "mortgage" ? (
           <TermCurveCard filters={filters} rows={snapshot.rows} />
         ) : (
-          <ProviderRankingCard rows={filtered} />
+          <ProviderRankingCard category={category} rows={filtered} />
         )}
         <Suspense
           fallback={
@@ -254,7 +271,13 @@ function CategoryData({
           <p>No rates match these filters.</p>
           <button
             className="explorer-button"
-            onClick={resetFilters}
+            onClick={() => {
+              trackEvent("explorer_filter_reset", {
+                category,
+                source: "empty_state",
+              });
+              resetFilters();
+            }}
             type="button"
           >
             Reset filters
@@ -297,7 +320,22 @@ function ExplorerFilters({
         <span className="sr-only">Search providers and products</span>
         <Search aria-hidden="true" size={15} />
         <input
-          onChange={(event) => onChange({ query: event.target.value })}
+          onChange={(event) => {
+            const nextQuery = event.target.value;
+            const trimmed = nextQuery.trim();
+            trackThrottledEvent(
+              `explorer-search:${category}`,
+              trimmed.toLowerCase(),
+              800,
+              "explorer_filter_change",
+              {
+                category,
+                filter: "search",
+                value: trimmed.slice(0, 80),
+              }
+            );
+            onChange({ query: nextQuery });
+          }}
           placeholder={
             category === "credit-card"
               ? "Search issuers or cards"
@@ -310,7 +348,15 @@ function ExplorerFilters({
       <label className="explorer-check" title={bigFiveBankNames}>
         <input
           checked={filters.bigFiveOnly}
-          onChange={(event) => onChange({ bigFiveOnly: event.target.checked })}
+          onChange={(event) => {
+            const { checked } = event.target;
+            trackEvent("explorer_filter_change", {
+              category,
+              filter: "big_five_only",
+              value: checked,
+            });
+            onChange({ bigFiveOnly: checked });
+          }}
           type="checkbox"
         />
         Big 5 banks
@@ -320,7 +366,15 @@ function ExplorerFilters({
           <label className="explorer-select">
             Term
             <select
-              onChange={(event) => onChange({ term: event.target.value })}
+              onChange={(event) => {
+                const nextTerm = event.target.value;
+                trackEvent("explorer_filter_change", {
+                  category,
+                  filter: "term",
+                  value: nextTerm || "all",
+                });
+                onChange({ term: nextTerm });
+              }}
               value={filters.term}
             >
               <option value="">All terms</option>
@@ -334,9 +388,15 @@ function ExplorerFilters({
           <label className="explorer-check">
             <input
               checked={filters.specialsOnly}
-              onChange={(event) =>
-                onChange({ specialsOnly: event.target.checked })
-              }
+              onChange={(event) => {
+                const { checked } = event.target;
+                trackEvent("explorer_filter_change", {
+                  category,
+                  filter: "specials_only",
+                  value: checked,
+                });
+                onChange({ specialsOnly: checked });
+              }}
               type="checkbox"
             />
             Specials only
@@ -347,7 +407,15 @@ function ExplorerFilters({
         <label className="explorer-select">
           Plan
           <select
-            onChange={(event) => onChange({ plan: event.target.value })}
+            onChange={(event) => {
+              const nextPlan = event.target.value;
+              trackEvent("explorer_filter_change", {
+                category,
+                filter: "plan",
+                value: nextPlan || "all",
+              });
+              onChange({ plan: nextPlan });
+            }}
             value={filters.plan}
           >
             <option value="">All plans</option>
@@ -363,16 +431,32 @@ function ExplorerFilters({
         <label className="explorer-check">
           <input
             checked={filters.balanceTransferOnly}
-            onChange={(event) =>
-              onChange({ balanceTransferOnly: event.target.checked })
-            }
+            onChange={(event) => {
+              const { checked } = event.target;
+              trackEvent("explorer_filter_change", {
+                category,
+                filter: "balance_transfer_only",
+                value: checked,
+              });
+              onChange({ balanceTransferOnly: checked });
+            }}
             type="checkbox"
           />
           Balance transfer offers
         </label>
       )}
       {!isDefault && (
-        <button className="explorer-reset" onClick={onReset} type="button">
+        <button
+          className="explorer-reset"
+          onClick={() => {
+            trackEvent("explorer_filter_reset", {
+              category,
+              source: "filter_bar",
+            });
+            onReset();
+          }}
+          type="button"
+        >
           Reset filters
         </button>
       )}
@@ -422,7 +506,13 @@ function ExplorerStats({
   );
 }
 
-function ProviderRankingCard({ rows }: { rows: readonly RateRow[] }) {
+function ProviderRankingCard({
+  category,
+  rows,
+}: {
+  category: Category;
+  rows: readonly RateRow[];
+}) {
   return (
     <ChartCard
       subtitle="Each provider’s lowest rate for your filters, cheapest first"
@@ -438,6 +528,19 @@ function ProviderRankingCard({ rows }: { rows: readonly RateRow[] }) {
             detail: [row.product, row.plan].filter(Boolean).join(" · "),
             value: row.rate ?? 0,
           }))}
+          onItemHover={(item) =>
+            trackThrottledEvent(
+              `explorer-hover:provider_ranking:${category}`,
+              item.key,
+              1000,
+              "explorer_ranking_hover",
+              {
+                chart: "provider_ranking",
+                category,
+                provider: item.label,
+              }
+            )
+          }
           title="Lowest rate by provider"
         />
       )}
@@ -482,6 +585,20 @@ function TermCurveCard({
         labels={curve.map((point) => point.term)}
         markers="all"
         minTickSpacing={26}
+        onPointInteract={(label, input) =>
+          trackThrottledEvent(
+            "explorer-hover:term_curve",
+            `${input}:${label}`,
+            1000,
+            "explorer_chart_interact",
+            {
+              chart: "term_curve",
+              category: "mortgage",
+              label,
+              input,
+            }
+          )
+        }
         series={[
           {
             name: "Lowest",
@@ -532,6 +649,7 @@ function HistoryCard({
         <button
           className="explorer-button"
           onClick={() => {
+            trackEvent("explorer_retry", { category, target: "history" });
             void loadHistory(category, latestDate, { retry: true });
             setAttempt((current) => current + 1);
           }}
@@ -564,6 +682,20 @@ function HistoryCard({
       <LineChart
         labels={points.map(historyPointLabel)}
         minTickSpacing={76}
+        onPointInteract={(label, input) =>
+          trackThrottledEvent(
+            `explorer-hover:history_12m:${category}`,
+            `${input}:${label}`,
+            1000,
+            "explorer_chart_interact",
+            {
+              chart: "history_12m",
+              category,
+              label,
+              input,
+            }
+          )
+        }
         positions={dates.map((date) => date.getTime())}
         series={[
           {
@@ -606,7 +738,18 @@ function columnsFor(category: Category): Column[] {
     label: category === "credit-card" ? "Issuer" : "Provider",
     render: (row) =>
       row.sourceUrl ? (
-        <a href={row.sourceUrl} rel="noreferrer" target="_blank">
+        <a
+          href={row.sourceUrl}
+          onClick={() =>
+            trackEvent("explorer_provider_link_click", {
+              category,
+              provider_id: row.providerId,
+              provider: row.provider,
+            })
+          }
+          rel="noreferrer"
+          target="_blank"
+        >
           {row.provider}
         </a>
       ) : (
@@ -777,9 +920,16 @@ function RatesTable({
   const sortedBy = columns.find((column) => column.key === sort.key);
 
   function toggleSort(key: SortKey) {
+    const direction =
+      sort.key === key && sort.direction === "asc" ? "desc" : "asc";
+    trackEvent("explorer_table_sort", {
+      category,
+      column: key,
+      direction,
+    });
     onSort({
       key,
-      direction: sort.key === key && sort.direction === "asc" ? "desc" : "asc",
+      direction,
     });
   }
 

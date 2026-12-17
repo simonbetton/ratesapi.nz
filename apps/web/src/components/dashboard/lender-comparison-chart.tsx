@@ -5,6 +5,7 @@ import { Chart } from "@tanstack/react-charts/core";
 import { scaleBand, scaleLinear } from "d3-scale";
 import { useMemo, useState } from "react";
 
+import { trackEvent, trackThrottledEvent } from "../../lib/analytics";
 import {
   dashboardChartTheme,
   dashboardMotionRenderer,
@@ -15,6 +16,7 @@ import {
 import { chartPalette } from "../../lib/chart-palette";
 import { formatBps } from "../../lib/dashboard-analytics";
 import type { LenderComparisonRow } from "../../lib/dashboard-analytics";
+import type { Category } from "../../lib/rates-data";
 import { formatRate } from "../../lib/rates-stats";
 import {
   ChartEmptyState,
@@ -279,11 +281,13 @@ function createDumbbellDefinition(
 }
 
 export function LenderComparisonCard({
+  category,
   items,
   marketMedian,
   selectedProviderId,
   onSelectProvider,
 }: {
+  category: Category;
   items: readonly LenderComparisonRow[];
   marketMedian: number | null;
   selectedProviderId: string | null;
@@ -322,8 +326,35 @@ export function LenderComparisonCard({
     if (!datum) {
       return;
     }
-    onSelectProvider(
-      selectedProviderId === datum.providerId ? null : datum.providerId
+    const nextSelected = selectedProviderId !== datum.providerId;
+    trackEvent("analysis_chart_select", {
+      chart: "lender_comparison",
+      category,
+      mode,
+      provider_id: datum.providerId,
+      provider: datum.provider,
+      selected: nextSelected,
+    });
+    onSelectProvider(nextSelected ? datum.providerId : null);
+  }
+
+  function handleHover(hovered: readonly ChartPoint<DisplayLenderRow>[]) {
+    const datum = hovered[0]?.datum;
+    if (!datum) {
+      return;
+    }
+    trackThrottledEvent(
+      "analysis-hover:lender_comparison",
+      `${mode}:${datum.providerId}`,
+      1000,
+      "analysis_chart_hover",
+      {
+        chart: "lender_comparison",
+        category,
+        mode,
+        provider_id: datum.providerId,
+        provider: datum.provider,
+      }
     );
   }
 
@@ -357,7 +388,16 @@ export function LenderComparisonCard({
       headerAction={
         <SegmentedControl
           label="Lender chart mode"
-          onChange={setMode}
+          onChange={(nextMode) => {
+            if (nextMode !== mode) {
+              trackEvent("analysis_chart_mode_change", {
+                chart: "lender_comparison",
+                category,
+                mode: nextMode,
+              });
+            }
+            setMode(nextMode);
+          }}
           options={[
             { id: "spread", label: "Spread (bps)" },
             { id: "range", label: "Range dumbbell" },
@@ -410,6 +450,7 @@ export function LenderComparisonCard({
               ariaLabel="Lender spread relative to market median in basis points"
               definition={spreadDefinition}
               height={chartHeight}
+              onFocusGroupChange={handleHover}
               onSelect={handleSelect}
               renderer={dashboardMotionRenderer}
             />
@@ -418,6 +459,7 @@ export function LenderComparisonCard({
               ariaLabel="Lender lowest to highest interest rate dumbbell chart"
               definition={dumbbellDefinition}
               height={chartHeight}
+              onFocusGroupChange={handleHover}
               onSelect={handleSelect}
               renderer={dashboardMotionRenderer}
             />

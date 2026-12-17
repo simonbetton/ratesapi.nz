@@ -8,6 +8,7 @@ import { scaleLinear, scaleUtc } from "d3-scale";
 import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { trackEvent, trackThrottledEvent } from "../../lib/analytics";
 import {
   dashboardChartTheme,
   dashboardMotionRenderer,
@@ -125,9 +126,11 @@ function toggleKeyInSet(
 }
 
 function MarketBandPlot({
+  category,
   points,
   activeSeries,
 }: {
+  category: Category;
   points: readonly HistoryBandPoint[];
   activeSeries: ReadonlySet<string>;
 }) {
@@ -321,6 +324,24 @@ function MarketBandPlot({
         ariaLabel="Historical market interest rate band showing lowest, interquartile range, median, and highest rates"
         definition={definition}
         height={310}
+        onFocusGroupChange={(hovered) => {
+          const datum = hovered[0]?.datum as HistoryBandPoint | undefined;
+          if (!datum) {
+            return;
+          }
+          trackThrottledEvent(
+            "analysis-hover:history_trend:market-band",
+            datum.isoDate,
+            1000,
+            "analysis_chart_hover",
+            {
+              chart: "history_trend",
+              category,
+              mode: "market-band",
+              date: datum.isoDate,
+            }
+          );
+        }}
         renderer={dashboardMotionRenderer}
       />
     </div>
@@ -328,11 +349,15 @@ function MarketBandPlot({
 }
 
 function MultiSeriesPlot({
+  category,
+  mode,
   points,
   seriesNames,
   colorBySeries,
   ariaLabel,
 }: {
+  category: Category;
+  mode: TrendViewMode;
   points: readonly MultiSeriesPoint[];
   seriesNames: readonly string[];
   colorBySeries: ReadonlyMap<string, string>;
@@ -465,6 +490,24 @@ function MultiSeriesPlot({
         ariaLabel={ariaLabel}
         definition={definition}
         height={310}
+        onFocusGroupChange={(hovered) => {
+          const datum = hovered[0]?.datum as MultiSeriesPoint | undefined;
+          if (!datum) {
+            return;
+          }
+          trackThrottledEvent(
+            `analysis-hover:history_trend:${mode}`,
+            datum.isoDate,
+            1000,
+            "analysis_chart_hover",
+            {
+              chart: "history_trend",
+              category,
+              mode,
+              date: datum.isoDate,
+            }
+          );
+        }}
         renderer={dashboardMotionRenderer}
       />
     </div>
@@ -602,6 +645,17 @@ export function HistoryTrendCard({
   );
 
   function toggleLender(name: string) {
+    const currentlyHidden = hiddenLenders.has(name);
+    const canHide = lenderHistory.providers.length - hiddenLenders.size > 1;
+    if (currentlyHidden || canHide) {
+      trackEvent("analysis_chart_legend_toggle", {
+        chart: "history_trend",
+        category,
+        mode: "lenders",
+        series: name,
+        enabled: currentlyHidden,
+      });
+    }
     setHiddenLenders((current) => {
       const next = new Set(current);
       if (next.has(name)) {
@@ -640,13 +694,30 @@ export function HistoryTrendCard({
         <div className="dash-toolbar-group">
           <SegmentedControl
             label="Trend view mode"
-            onChange={setMode}
+            onChange={(nextMode) => {
+              if (nextMode !== effectiveMode) {
+                trackEvent("analysis_chart_mode_change", {
+                  chart: "history_trend",
+                  category,
+                  mode: nextMode,
+                });
+              }
+              setMode(nextMode);
+            }}
             options={modeOptions}
             value={effectiveMode}
           />
           <SegmentedControl
             label="Time window"
-            onChange={onWindowChange}
+            onChange={(nextWindow) => {
+              if (nextWindow !== filters.window) {
+                trackEvent("analysis_history_window_change", {
+                  category,
+                  window: nextWindow,
+                });
+              }
+              onWindowChange(nextWindow);
+            }}
             options={timeWindows}
             value={filters.window}
           />
@@ -681,11 +752,25 @@ export function HistoryTrendCard({
                 color: chartPalette.chart1,
               },
             ]}
-            onToggle={(key) =>
-              setActiveBandKeys((current) => toggleKeyInSet(current, key, 1))
-            }
+            onToggle={(key) => {
+              const next = toggleKeyInSet(activeBandKeys, key, 1);
+              if (next.has(key) !== activeBandKeys.has(key)) {
+                trackEvent("analysis_chart_legend_toggle", {
+                  chart: "history_trend",
+                  category,
+                  mode: "market-band",
+                  series: key,
+                  enabled: next.has(key),
+                });
+              }
+              setActiveBandKeys(next);
+            }}
           />
-          <MarketBandPlot activeSeries={activeBandKeys} points={bandPoints} />
+          <MarketBandPlot
+            activeSeries={activeBandKeys}
+            category={category}
+            points={bandPoints}
+          />
         </>
       )}
 
@@ -698,13 +783,25 @@ export function HistoryTrendCard({
               label: term === "Variable floating" ? "Floating" : term,
               color: termColorMap.get(term) ?? chartPalette.chart1,
             }))}
-            onToggle={(term) =>
-              setActiveTerms((current) => toggleKeyInSet(current, term, 1))
-            }
+            onToggle={(term) => {
+              const next = toggleKeyInSet(activeTerms, term, 1);
+              if (next.has(term) !== activeTerms.has(term)) {
+                trackEvent("analysis_chart_legend_toggle", {
+                  chart: "history_trend",
+                  category,
+                  mode: "multi-term",
+                  series: term,
+                  enabled: next.has(term),
+                });
+              }
+              setActiveTerms(next);
+            }}
           />
           <MultiSeriesPlot
             ariaLabel="Multi-term historical median mortgage rate comparison"
+            category={category}
             colorBySeries={termColorMap}
+            mode="multi-term"
             points={multiTermPoints}
             seriesNames={visibleTerms}
           />
@@ -724,7 +821,9 @@ export function HistoryTrendCard({
           />
           <MultiSeriesPlot
             ariaLabel="Multi-lender historical lowest rate comparison"
+            category={category}
             colorBySeries={lenderColorMap}
+            mode="lenders"
             points={visibleLenderPoints}
             seriesNames={visibleLenderNames}
           />

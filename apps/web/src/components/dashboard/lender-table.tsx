@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { trackEvent } from "../../lib/analytics";
 import { deltaTone } from "../../lib/chart-config";
 import { formatBps, toBasisPoints } from "../../lib/dashboard-analytics";
 import type { Category, RateRow } from "../../lib/rates-data";
@@ -111,11 +112,17 @@ export function LenderBreakdownTable({
   );
 
   function toggleSort(key: SortKey) {
-    setSort((current) => ({
+    const nextDirection =
+      sort.key === key && sort.direction === "asc" ? "desc" : "asc";
+    trackEvent("analysis_table_sort", {
+      category,
+      column: key,
+      direction: nextDirection,
+    });
+    setSort({
       key,
-      direction:
-        current.key === key && current.direction === "asc" ? "desc" : "asc",
-    }));
+      direction: nextDirection,
+    });
   }
 
   return (
@@ -126,7 +133,13 @@ export function LenderBreakdownTable({
           {selectedProviderName && (
             <button
               className="dash-active-chip"
-              onClick={onClearProvider}
+              onClick={() => {
+                trackEvent("analysis_table_clear_provider", {
+                  category,
+                  provider: selectedProviderName,
+                });
+                onClearProvider();
+              }}
               type="button"
             >
               <span>Lender: {selectedProviderName}</span>
@@ -145,7 +158,13 @@ export function LenderBreakdownTable({
           <p>No offers match your current filters.</p>
           <button
             className="dash-secondary-btn"
-            onClick={onResetFilters}
+            onClick={() => {
+              trackEvent("analysis_filter_reset", {
+                category,
+                source: "table_empty",
+              });
+              onResetFilters();
+            }}
             type="button"
           >
             Reset filters
@@ -236,6 +255,13 @@ export function LenderBreakdownTable({
                           <a
                             className="dash-provider-link"
                             href={row.sourceUrl}
+                            onClick={() =>
+                              trackEvent("analysis_table_provider_link_click", {
+                                category,
+                                provider_id: row.providerId,
+                                provider: row.provider,
+                              })
+                            }
                             rel="noreferrer"
                             target="_blank"
                           >

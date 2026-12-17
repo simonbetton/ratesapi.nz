@@ -5,6 +5,7 @@ import { Chart } from "@tanstack/react-charts/core";
 import { scaleBand, scaleLinear } from "d3-scale";
 import { useMemo } from "react";
 
+import { trackEvent, trackThrottledEvent } from "../../lib/analytics";
 import {
   dashboardChartTheme,
   dashboardMotionRenderer,
@@ -18,7 +19,7 @@ import {
   buildPlanBreakdown,
 } from "../../lib/dashboard-analytics";
 import type { PlanBreakdownMetric } from "../../lib/dashboard-analytics";
-import type { RateRow } from "../../lib/rates-data";
+import type { Category, RateRow } from "../../lib/rates-data";
 import { formatRate, hasValue, isBigFiveBank } from "../../lib/rates-stats";
 import { cn } from "../../lib/utils";
 import {
@@ -141,7 +142,17 @@ export function MortgageHeatmapCard({
                             heatCellClass(cell.heat),
                             isFocused && "is-focused"
                           )}
-                          onClick={() => onSelectCell(row.providerId, term)}
+                          onClick={() => {
+                            trackEvent("analysis_matrix_cell_click", {
+                              category: "mortgage",
+                              provider_id: row.providerId,
+                              provider: row.provider,
+                              term,
+                              rate: cell.rate,
+                              focused: !isFocused,
+                            });
+                            onSelectCell(row.providerId, term);
+                          }}
                           type="button"
                         >
                           {formatRate(cell.rate)}
@@ -328,9 +339,34 @@ export function CreditCardScatterCard({
             ariaLabel="Credit card annual fee versus purchase interest rate scatter plot"
             definition={definition}
             height={280}
+            onFocusChange={(point) => {
+              const datum = point?.datum as CardScatterDatum | undefined;
+              if (!datum) {
+                return;
+              }
+              trackThrottledEvent(
+                "analysis-hover:credit_card_scatter",
+                datum.key,
+                1000,
+                "analysis_chart_hover",
+                {
+                  chart: "credit_card_scatter",
+                  category: "credit-card",
+                  provider_id: datum.providerId,
+                  provider: datum.provider,
+                }
+              );
+            }}
             onSelect={(point) => {
               const datum = point?.datum as CardScatterDatum | undefined;
               if (datum) {
+                trackEvent("analysis_chart_select", {
+                  chart: "credit_card_scatter",
+                  category: "credit-card",
+                  provider_id: datum.providerId,
+                  provider: datum.provider,
+                  product: datum.product,
+                });
                 onSelectProvider(datum.providerId);
               }
             }}
@@ -343,10 +379,12 @@ export function CreditCardScatterCard({
 }
 
 export function LoanPlanBreakdownCard({
+  category,
   rows,
   activePlan,
   onSelectPlan,
 }: {
+  category: Category;
   rows: readonly RateRow[];
   activePlan: string;
   onSelectPlan: (plan: string) => void;
@@ -514,9 +552,32 @@ export function LoanPlanBreakdownCard({
             ariaLabel="Loan plan pricing comparison chart"
             definition={definition}
             height={250}
+            onFocusChange={(point) => {
+              const datum = point?.datum as PlanBreakdownMetric | undefined;
+              if (!datum) {
+                return;
+              }
+              trackThrottledEvent(
+                "analysis-hover:loan_plan_breakdown",
+                datum.plan,
+                1000,
+                "analysis_chart_hover",
+                {
+                  chart: "loan_plan_breakdown",
+                  category,
+                  plan: datum.plan,
+                }
+              );
+            }}
             onSelect={(point) => {
               const datum = point?.datum as PlanBreakdownMetric | undefined;
               if (datum && datum.plan !== "Standard / Unspecified") {
+                trackEvent("analysis_chart_select", {
+                  chart: "loan_plan_breakdown",
+                  category,
+                  plan: datum.plan,
+                  selected: activePlan !== datum.plan,
+                });
                 onSelectPlan(datum.plan);
               }
             }}

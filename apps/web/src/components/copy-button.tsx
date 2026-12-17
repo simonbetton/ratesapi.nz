@@ -4,9 +4,11 @@ import { useState } from "react";
 export function CopyButton({
   text,
   label = "Copy code",
+  onCopy,
 }: {
   text: string;
   label?: string;
+  onCopy?: (copied: boolean) => void;
 }) {
   const [status, setStatus] = useState<"ready" | "copied" | "error">("ready");
   const statusMessages = {
@@ -19,8 +21,10 @@ export function CopyButton({
     try {
       await navigator.clipboard.writeText(text);
       setStatus("copied");
+      onCopy?.(true);
     } catch {
       setStatus("error");
+      onCopy?.(false);
     }
   }
 

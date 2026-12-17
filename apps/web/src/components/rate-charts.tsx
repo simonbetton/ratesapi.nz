@@ -47,6 +47,7 @@ interface LineChartProps {
   highlight?: number;
   markers?: "all" | "end";
   minTickSpacing?: number;
+  onPointInteract?: (label: string, input: "pointer" | "keyboard") => void;
 }
 
 function linePath(points: readonly (readonly [number, number] | null)[]) {
@@ -70,6 +71,7 @@ export function LineChart({
   highlight,
   markers = "end",
   minTickSpacing = 36,
+  onPointInteract,
 }: LineChartProps) {
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const [active, setActive] = useState<number | null>(null);
@@ -152,9 +154,17 @@ export function LineChart({
   }
 
   function onPointerMove(event: PointerEvent<SVGSVGElement>) {
-    setActive(
-      nearestIndex(event.clientX, event.currentTarget.getBoundingClientRect())
+    const nextIndex = nearestIndex(
+      event.clientX,
+      event.currentTarget.getBoundingClientRect()
     );
+    if (nextIndex !== active) {
+      const label = labels[nextIndex];
+      if (label) {
+        onPointInteract?.(label, "pointer");
+      }
+    }
+    setActive(nextIndex);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -167,7 +177,12 @@ export function LineChart({
     };
     if (event.key in next) {
       event.preventDefault();
-      setActive(next[event.key] ?? current);
+      const nextIndex = next[event.key] ?? current;
+      const label = labels[nextIndex];
+      if (label) {
+        onPointInteract?.(label, "keyboard");
+      }
+      setActive(nextIndex);
     } else if (event.key === "Escape") {
       setActive(null);
     }
@@ -204,7 +219,14 @@ export function LineChart({
         aria-valuetext={readout}
         className="chart-plot"
         onBlur={() => setActive(null)}
-        onFocus={() => setActive(count - 1)}
+        onFocus={() => {
+          const focusIndex = count - 1;
+          const label = labels[focusIndex];
+          if (label) {
+            onPointInteract?.(label, "keyboard");
+          }
+          setActive(focusIndex);
+        }}
         onKeyDown={onKeyDown}
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a range input cannot host the SVG plot and tooltip it controls
         role="slider"
@@ -349,9 +371,11 @@ interface RankingItem {
 export function RankingChart({
   items,
   title,
+  onItemHover,
 }: {
   items: readonly RankingItem[];
   title: string;
+  onItemHover?: (item: RankingItem) => void;
 }) {
   if (items.length === 0) {
     return null;
@@ -364,7 +388,7 @@ export function RankingChart({
     <figure aria-label={title} className="ranking">
       <ol className="ranking-rows">
         {items.map((item) => (
-          <li key={item.key}>
+          <li key={item.key} onPointerEnter={() => onItemHover?.(item)}>
             <span className="ranking-label">
               <strong>{item.label}</strong>
               <span>{item.detail}</span>

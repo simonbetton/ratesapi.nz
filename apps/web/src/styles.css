@@ -2112,6 +2112,8 @@ pre:focus-visible {
   --dash-shadow:
     0 1px 2px rgb(26 32 53 / 0.05), 0 8px 24px rgb(24 45 56 / 0.04);
 
+  display: flex;
+  flex-direction: column;
   min-height: 100vh;
   background: var(--dash-bg);
   color: var(--dash-ink);
@@ -2208,6 +2210,7 @@ pre:focus-visible {
 }
 
 .dash-main {
+  flex: 1 0 auto;
   padding-block: 2.25rem 4rem;
 }
 
@@ -2952,6 +2955,7 @@ pre:focus-visible {
 
 /* Lender × Term Mortgage Heatmap Matrix */
 .dash-matrix-wrap {
+  position: relative;
   overflow-x: auto;
   border-radius: 0.55rem;
   border: 1px solid var(--dash-border);
@@ -3083,7 +3087,10 @@ pre:focus-visible {
   font-size: 0.75rem;
 }
 
+/* Positioned so the cells' absolutely positioned sr-only text stays inside
+   this scroll container instead of extending the document height below the footer. */
 .dash-table-wrap {
+  position: relative;
   max-height: 520px;
   overflow: auto;
   border-radius: 0.6rem;

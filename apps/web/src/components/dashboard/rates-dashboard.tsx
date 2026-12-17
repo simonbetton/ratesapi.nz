@@ -15,6 +15,7 @@ import {
   useSyncExternalStore,
 } from "react";
 
+import { trackEvent, trackThrottledEvent } from "../../lib/analytics";
 import {
   buildCrossFamilySummary,
   buildHistoryBandSeries,
@@ -180,6 +181,7 @@ function HistorySection({
           <button
             className="dash-secondary-btn"
             onClick={() => {
+              trackEvent("analysis_retry", { category, target: "history" });
               void loadDashboardHistory(category, { retry: true });
               setRetryCount((count) => count + 1);
             }}
@@ -209,6 +211,7 @@ function HistorySection({
       {historyValue && (
         <div className="dash-recent-slot">
           <RecentChangesCard
+            category={category}
             cuts={recentChanges.cuts}
             events={recentChanges.events}
             hikes={recentChanges.hikes}
@@ -284,7 +287,14 @@ function DashboardFilterBar({
       <div className="dash-filter-left">
         <SegmentedControl
           label="Lender preset"
-          onChange={(preset) => onChange({ preset, selectedProviderId: null })}
+          onChange={(preset) => {
+            trackEvent("analysis_filter_change", {
+              category,
+              filter: "preset",
+              value: preset,
+            });
+            onChange({ preset, selectedProviderId: null });
+          }}
           options={presets}
           value={filters.preset}
         />
@@ -295,7 +305,15 @@ function DashboardFilterBar({
               <span>Term</span>
               <select
                 name="mortgage-term"
-                onChange={(event) => onChange({ term: event.target.value })}
+                onChange={(event) => {
+                  const nextTerm = event.target.value;
+                  trackEvent("analysis_filter_change", {
+                    category,
+                    filter: "term",
+                    value: nextTerm || "all",
+                  });
+                  onChange({ term: nextTerm });
+                }}
                 value={filters.term}
               >
                 <option value="">All terms</option>
@@ -310,9 +328,15 @@ function DashboardFilterBar({
               <input
                 checked={filters.specialsOnly}
                 name="specials-only"
-                onChange={(event) =>
-                  onChange({ specialsOnly: event.target.checked })
-                }
+                onChange={(event) => {
+                  const { checked } = event.target;
+                  trackEvent("analysis_filter_change", {
+                    category,
+                    filter: "specials_only",
+                    value: checked,
+                  });
+                  onChange({ specialsOnly: checked });
+                }}
                 type="checkbox"
               />
               <span>≥20% equity / Specials</span>
@@ -324,9 +348,15 @@ function DashboardFilterBar({
               <input
                 checked={filters.includePromoAndClosed}
                 name="include-promo-closed"
-                onChange={(event) =>
-                  onChange({ includePromoAndClosed: event.target.checked })
-                }
+                onChange={(event) => {
+                  const { checked } = event.target;
+                  trackEvent("analysis_filter_change", {
+                    category,
+                    filter: "include_promo_closed",
+                    value: checked,
+                  });
+                  onChange({ includePromoAndClosed: checked });
+                }}
                 type="checkbox"
               />
               <span>Include eco top-ups & closed</span>
@@ -339,7 +369,15 @@ function DashboardFilterBar({
             <span>Plan</span>
             <select
               name="loan-plan"
-              onChange={(event) => onChange({ plan: event.target.value })}
+              onChange={(event) => {
+                const nextPlan = event.target.value;
+                trackEvent("analysis_filter_change", {
+                  category,
+                  filter: "plan",
+                  value: nextPlan || "all",
+                });
+                onChange({ plan: nextPlan });
+              }}
               value={filters.plan}
             >
               <option value="">All plans</option>
@@ -357,9 +395,15 @@ function DashboardFilterBar({
             <input
               checked={filters.balanceTransferOnly}
               name="balance-transfer-only"
-              onChange={(event) =>
-                onChange({ balanceTransferOnly: event.target.checked })
-              }
+              onChange={(event) => {
+                const { checked } = event.target;
+                trackEvent("analysis_filter_change", {
+                  category,
+                  filter: "balance_transfer_only",
+                  value: checked,
+                });
+                onChange({ balanceTransferOnly: checked });
+              }}
               type="checkbox"
             />
             <span>Balance transfer offers</span>
@@ -373,7 +417,22 @@ function DashboardFilterBar({
           <Search aria-hidden="true" size={14} />
           <input
             name="dashboard-search"
-            onChange={(event) => onChange({ query: event.target.value })}
+            onChange={(event) => {
+              const nextQuery = event.target.value;
+              const trimmed = nextQuery.trim();
+              trackThrottledEvent(
+                `analysis-search:${category}`,
+                trimmed.toLowerCase(),
+                800,
+                "analysis_filter_change",
+                {
+                  category,
+                  filter: "search",
+                  value: trimmed.slice(0, 80),
+                }
+              );
+              onChange({ query: nextQuery });
+            }}
             placeholder={
               category === "credit-card"
                 ? "Search issuers or cards…"
@@ -384,7 +443,17 @@ function DashboardFilterBar({
           />
         </label>
         {isModified && (
-          <button className="dash-reset-link" onClick={onReset} type="button">
+          <button
+            className="dash-reset-link"
+            onClick={() => {
+              trackEvent("analysis_filter_reset", {
+                category,
+                source: "filter_bar",
+              });
+              onReset();
+            }}
+            type="button"
+          >
             Reset
           </button>
         )}
@@ -589,6 +658,7 @@ function DashboardWorkspace({
         {(category === "personal-loan" || category === "car-loan") && (
           <LoanPlanBreakdownCard
             activePlan={filters.plan}
+            category={category}
             onSelectPlan={(plan) =>
               onChangeFilters({ plan: filters.plan === plan ? "" : plan })
             }
@@ -597,6 +667,7 @@ function DashboardWorkspace({
         )}
 
         <LenderComparisonCard
+          category={category}
           items={lenderComparison.items}
           marketMedian={lenderComparison.marketMedian}
           onSelectProvider={(providerId) =>
@@ -609,6 +680,7 @@ function DashboardWorkspace({
       <div className="dash-two-col dash-section-gap">
         <RateDistributionCard
           bins={distributionBins}
+          category={category}
           medianRate={lenderComparison.marketMedian}
         />
         <Suspense fallback={<div className="dash-skel-box h-[350px]" />}>
@@ -674,6 +746,7 @@ export function RatesAnalysisDashboard() {
   const stale = shownCategory !== category;
 
   function handleRetry() {
+    trackEvent("analysis_retry", { category: shownCategory, target: "latest" });
     forgetDashboardCategory(shownCategory);
     setAttempt((count) => count + 1);
   }
@@ -704,6 +777,12 @@ export function RatesAnalysisDashboard() {
               <a
                 className="dash-endpoint-pill"
                 href={apiUrl(categoryInfo(category).path)}
+                onClick={() =>
+                  trackEvent("analysis_endpoint_click", {
+                    category,
+                    path: categoryInfo(category).path,
+                  })
+                }
                 rel="noreferrer"
                 target="_blank"
               >
@@ -716,11 +795,11 @@ export function RatesAnalysisDashboard() {
                 aria-label={`Switch dashboard to ${theme === "light" ? "dark" : "light"} mode`}
                 aria-pressed={theme === "dark"}
                 className="dash-theme-toggle"
-                onClick={() =>
-                  setTheme((current) =>
-                    current === "light" ? "dark" : "light"
-                  )
-                }
+                onClick={() => {
+                  const nextTheme = theme === "light" ? "dark" : "light";
+                  trackEvent("analysis_theme_toggle", { theme: nextTheme });
+                  setTheme(nextTheme);
+                }}
                 type="button"
               >
                 {theme === "light" ? (
@@ -744,7 +823,15 @@ export function RatesAnalysisDashboard() {
                 aria-pressed={category === item.id}
                 className="dash-family-tab"
                 key={item.id}
-                onClick={() => setCategory(item.id)}
+                onClick={() => {
+                  if (category !== item.id) {
+                    trackEvent("analysis_category_select", {
+                      category: item.id,
+                      source: "tab",
+                    });
+                  }
+                  setCategory(item.id);
+                }}
                 type="button"
               >
                 {item.label}
@@ -758,7 +845,13 @@ export function RatesAnalysisDashboard() {
                 category={shownCategory}
                 key={`${shownCategory}:${attempt}`}
                 onRetry={handleRetry}
-                onSelectCategory={(next) => setCategory(next)}
+                onSelectCategory={(next) => {
+                  trackEvent("analysis_category_select", {
+                    category: next,
+                    source: "cross_family_chart",
+                  });
+                  setCategory(next);
+                }}
                 stale={stale}
               />
             </Suspense>
