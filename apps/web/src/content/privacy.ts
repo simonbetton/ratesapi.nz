@@ -11,7 +11,7 @@ export const privacyPage: ContentPage = {
   description:
     "What data Rates API handles when you use the website, the API, or the MCP endpoint, who processes it, and how long it is kept.",
   lede: [
-    "Rates API has no user accounts and does not ask for personal information. The website and the API do not use cookies, analytics, or advertising. This notice explains the data that the service does handle.",
+    "Rates API has no user accounts and does not ask for personal information. The website and the API do not use cookies or advertising. The website uses cookie-free analytics to understand page views and interactive feature usage. This notice explains the data that the service handles.",
   ],
   blocks: [
     { kind: "heading", text: "Data that each request contains" },
@@ -46,7 +46,7 @@ export const privacyPage: ContentPage = {
     {
       kind: "paragraph",
       content: [
-        "The website and the API do not set cookies, and there are no analytics scripts, advertising, or tracking pixels. Cloudflare can set a cookie that is necessary for security, for example to tell people from bots.",
+        "The website and the API do not set cookies, and there is no advertising or cross-site tracking. Cloudflare can set a cookie that is necessary for security, for example to tell people from bots.",
       ],
     },
     {
@@ -67,6 +67,13 @@ export const privacyPage: ContentPage = {
           " hosts the site and processes every request.",
         ],
         [
+          {
+            text: "Vercel Web Analytics",
+            href: "https://vercel.com/docs/analytics/privacy-policy",
+          },
+          " records aggregate page views and custom interaction events on the website (such as chart, filter, and API demo interactions) without setting cookies.",
+        ],
+        [
           "The interactive API reference at ",
           { text: "/openapi", href: apiLinks.openapi },
           " loads its code from ",
@@ -76,7 +83,7 @@ export const privacyPage: ContentPage = {
           },
           " and its fonts from ",
           { text: "Scalar", href: "https://scalar.com/legal/privacy-policy" },
-          ". These services receive your IP address when you open that page. The other pages load nothing from other services.",
+          ". These services receive your IP address when you open that page.",
         ],
         [
           "If you open an issue or a pull request on GitHub, the ",
@@ -105,5 +112,5 @@ export const privacyPage: ContentPage = {
       ],
     },
   ],
-  updated: "2026-09-28",
+  updated: "2026-12-18",
 };
