@@ -86,7 +86,7 @@ export interface HistorySnapshot {
   rows: RateRow[];
 }
 
-export interface RateHistory {
+interface RateHistory {
   snapshots: HistorySnapshot[];
   /** Total stored dates in the dataset's history index. */
   storedDays: number;
@@ -141,10 +141,7 @@ export interface ApiRates {
   lastUpdated: string;
 }
 
-export function isApiRates(
-  value: unknown,
-  payloadType: string
-): value is ApiRates {
+function isApiRates(value: unknown, payloadType: string): value is ApiRates {
   if (typeof value !== "object" || value === null) {
     return false;
   }
@@ -291,7 +288,7 @@ async function fetchLatest(category: Category): Promise<Loaded<RatesSnapshot>> {
   };
 }
 
-export interface TimeSeriesPayload {
+interface TimeSeriesPayload {
   timeSeries: Record<string, unknown>;
   availableDates: string[];
 }

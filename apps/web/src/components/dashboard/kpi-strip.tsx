@@ -34,7 +34,7 @@ const windowLabels: Record<TimeWindow, string> = {
   "3m": "3-month",
   "6m": "6-month",
   "12m": "12-month",
-  all: "full-history",
+  "24m": "24-month",
 };
 
 const shortTimeFormat = new Intl.DateTimeFormat("en-NZ", {
@@ -145,7 +145,7 @@ function FreshnessDetail({
   health: HealthDataSet | null;
   lastUpdated: string;
 }) {
-  if (!health) {
+  if (!health || health.lastChecked === null) {
     return (
       <span>
         {activeProducts} offers · Updated {formatHealthTimestamp(lastUpdated)}

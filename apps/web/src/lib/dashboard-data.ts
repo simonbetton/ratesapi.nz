@@ -19,8 +19,8 @@ import { apiUrl } from "./site-urls";
 export interface HealthDataSet {
   dataType: string;
   lastUpdated: string;
-  lastChecked: string;
-  stale: boolean;
+  lastChecked: string | null;
+  stale: boolean | null;
 }
 
 export interface ApiHealth {
@@ -30,19 +30,22 @@ export interface ApiHealth {
 }
 
 export interface DashboardHistory {
-  /** Monthly samples spanning up to all available history, oldest first. */
+  /** Monthly samples spanning up to 24 months, oldest first. */
   monthly: HistorySnapshot[];
   /** Most recent distinct stored snapshots (newest last) for rate-change deltas. */
   recent: HistorySnapshot[];
   storedDays: number;
-  earliestDate: string | null;
-  latestDate: string | null;
 }
 
 export type AllFamilySnapshots = Record<Category, Loaded<RatesSnapshot>>;
 
 const maxHistoryMonths = 24;
 const recentSnapshotLimit = 5;
+
+const incompleteHistory: Loaded<never> = {
+  status: "error",
+  message: "Some rate history could not be loaded. Try again.",
+};
 
 function isHealthDataSet(value: unknown): value is HealthDataSet {
   if (typeof value !== "object" || value === null) {
@@ -52,8 +55,8 @@ function isHealthDataSet(value: unknown): value is HealthDataSet {
   return (
     typeof record.dataType === "string" &&
     typeof record.lastUpdated === "string" &&
-    typeof record.lastChecked === "string" &&
-    typeof record.stale === "boolean"
+    (typeof record.lastChecked === "string" || record.lastChecked === null) &&
+    (typeof record.stale === "boolean" || record.stale === null)
   );
 }
 
@@ -98,18 +101,11 @@ async function fetchDashboardHistory(
   }
 
   const sortedDates = index.value.availableDates.toSorted();
-  const latestDate = sortedDates.at(-1) ?? null;
-  const earliestDate = sortedDates.at(0) ?? null;
+  const latestDate = sortedDates.at(-1);
   if (!latestDate) {
     return {
       status: "success",
-      value: {
-        monthly: [],
-        recent: [],
-        storedDays: 0,
-        earliestDate: null,
-        latestDate: null,
-      },
+      value: { monthly: [], recent: [], storedDays: 0 },
     };
   }
 
@@ -135,40 +131,30 @@ async function fetchDashboardHistory(
     }
   }
 
-  const latest = byDate.get(latestDate);
-  if (!latest) {
-    return {
-      status: "error",
-      message: "Latest historical snapshot could not be loaded.",
-    };
-  }
-
   const monthly: HistorySnapshot[] = [];
-  for (const { date, snapshot } of picks) {
+  for (const { date, snapshot } of [
+    ...picks,
+    { date: latestDate, snapshot: latestDate },
+  ]) {
     const stored = byDate.get(snapshot);
-    if (stored) {
-      monthly.push({ date, snapshotDate: snapshot, rows: stored.rows });
+    if (!stored) {
+      return incompleteHistory;
     }
+    monthly.push({ date, snapshotDate: snapshot, rows: stored.rows });
   }
-  monthly.push(latest);
 
   const recent: HistorySnapshot[] = [];
   for (const date of recentDates) {
     const stored = byDate.get(date);
-    if (stored) {
-      recent.push(stored);
+    if (!stored) {
+      return incompleteHistory;
     }
+    recent.push(stored);
   }
 
   return {
     status: "success",
-    value: {
-      monthly,
-      recent,
-      storedDays: sortedDates.length,
-      earliestDate,
-      latestDate,
-    },
+    value: { monthly, recent, storedDays: sortedDates.length },
   };
 }
 
@@ -179,10 +165,8 @@ const dashboardHistoryCache = new Map<
 >();
 let allFamiliesPromise: Promise<AllFamilySnapshots> | undefined;
 
-export function loadHealth(options: { retry?: boolean } = {}) {
-  if (!healthPromise || options.retry) {
-    healthPromise = fetchHealth();
-  }
+export function loadHealth() {
+  healthPromise ??= fetchHealth();
   return healthPromise;
 }
 
@@ -198,19 +182,12 @@ export function loadDashboardHistory(
   return promise;
 }
 
-export function loadAllFamilies(options: { retry?: boolean } = {}) {
-  if (!allFamiliesPromise || options.retry) {
-    if (options.retry) {
-      for (const item of categories) {
-        forgetCategory(item.id);
-      }
-    }
-    allFamiliesPromise = Promise.all(
-      categories.map(
-        async (item) => [item.id, await loadLatest(item.id)] as const
-      )
-    ).then((entries) => Object.fromEntries(entries) as AllFamilySnapshots);
-  }
+export function loadAllFamilies() {
+  allFamiliesPromise ??= Promise.all(
+    categories.map(
+      async (item) => [item.id, await loadLatest(item.id)] as const
+    )
+  ).then((entries) => Object.fromEntries(entries) as AllFamilySnapshots);
   return allFamiliesPromise;
 }
 

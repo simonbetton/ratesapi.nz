@@ -178,7 +178,7 @@ describe("dashboard analytics", () => {
   test("computes market KPIs, spread, and window movement deltas", () => {
     const filters = defaultDashboardFilters("mortgage");
     const oneYear = filterDashboardRows(mortgageRows, filters);
-    const history = buildHistoryBandSeries(snapshots, filters, "mortgage");
+    const history = buildHistoryBandSeries(snapshots, filters);
     const kpis = computeMarketKpis(oneYear, history);
 
     expect(kpis.lowest?.provider).toBe("SBS Bank");
@@ -194,8 +194,20 @@ describe("dashboard analytics", () => {
     expect(kpis.medianSparkline).toHaveLength(3);
   });
 
+  test("with no term selected, history covers the same all-term offers as the current KPIs", () => {
+    const filters = { ...defaultDashboardFilters("mortgage"), term: "" };
+    const current = filterDashboardRows(mortgageRows, filters);
+    const history = buildHistoryBandSeries(snapshots, filters);
+    const latest = history.at(-1);
+
+    expect(current).toHaveLength(8);
+    expect(latest?.count).toBe(8);
+    expect(latest?.median).toBeCloseTo(5.24);
+    expect(computeMarketKpis(current, history).median).toBeCloseTo(5.24);
+  });
+
   test("slices history by time window", () => {
-    const many: HistorySnapshot[] = Array.from({ length: 18 }, (_, index) => ({
+    const many: HistorySnapshot[] = Array.from({ length: 30 }, (_, index) => ({
       date: `2025-${String((index % 12) + 1).padStart(2, "0")}-01`,
       snapshotDate: `2025-${String((index % 12) + 1).padStart(2, "0")}-01`,
       rows: [],
@@ -203,30 +215,26 @@ describe("dashboard analytics", () => {
     expect(sliceSnapshotsByWindow(many, "3m")).toHaveLength(4);
     expect(sliceSnapshotsByWindow(many, "6m")).toHaveLength(7);
     expect(sliceSnapshotsByWindow(many, "12m")).toHaveLength(13);
-    expect(sliceSnapshotsByWindow(many, "all")).toHaveLength(18);
+    expect(sliceSnapshotsByWindow(many, "24m")).toHaveLength(25);
   });
 
   test("builds multi-term and per-lender historical series", () => {
     const filters = defaultDashboardFilters("mortgage");
-    const multiTerm = buildMultiTermHistory(
-      snapshots,
-      filters,
-      ["1 year", "2 years"],
-      "lowest"
-    );
+    const multiTerm = buildMultiTermHistory(snapshots, filters, [
+      "1 year",
+      "2 years",
+    ]);
     expect(multiTerm).toHaveLength(6);
     expect(
       multiTerm.find(
         (point) => point.isoDate === "2026-12-15" && point.series === "1 year"
       )?.rate
-    ).toBe(4.79);
+    ).toBe(5.09);
 
-    const lenderSeries = buildLenderHistorySeries(
-      snapshots,
-      filters,
-      "mortgage",
-      ["institution:anz", "institution:asb"]
-    );
+    const lenderSeries = buildLenderHistorySeries(snapshots, filters, [
+      "institution:anz",
+      "institution:asb",
+    ]);
     expect(lenderSeries.providers.map((item) => item.name)).toEqual([
       "ANZ",
       "ASB",
@@ -261,26 +269,23 @@ describe("dashboard analytics", () => {
     expect(items[0]?.spreadVsMedianBps).toBe(-30);
     expect(items[1]?.specialGapBps).toBe(60);
     expect(items[3]?.spreadVsMedianBps).toBe(140);
+  });
 
-    // When more lenders than `limit` exist, keep both cheapest and priciest ends.
-    const manyRows: RateRow[] = Array.from({ length: 10 }, (_, index) => ({
+  test("ranks every lender, including a large group tied on the same rate", () => {
+    const manyRows: RateRow[] = Array.from({ length: 16 }, (_, index) => ({
       key: `r-${index}`,
       providerId: `institution:bank-${index}`,
       provider: `Bank ${index}`,
       product: "Standard",
-      rate: 4.5 + index * 0.2,
+      rate: index < 10 ? 4.99 : 5 + index * 0.1,
       group: "1 year",
       term: "1 year",
       termInMonths: 12,
     }));
-    const balanced = buildLenderComparison(manyRows, 5);
-    expect(balanced.items.map((item) => item.provider)).toEqual([
-      "Bank 0",
-      "Bank 1",
-      "Bank 2",
-      "Bank 8",
-      "Bank 9",
-    ]);
+    const { items } = buildLenderComparison(manyRows);
+    expect(items.map((item) => item.providerId).toSorted()).toEqual(
+      manyRows.map((row) => row.providerId).toSorted()
+    );
   });
 
   test("builds stacked rate distribution histogram bins", () => {
@@ -295,6 +300,22 @@ describe("dashboard analytics", () => {
     expect(totalCount).toBe(5);
     expect(bigFiveCount).toBe(3);
     expect(challengerCount).toBe(2);
+  });
+
+  test("labels every histogram bin with its own bounds when rates span more than 20 points", () => {
+    const cards: RateRow[] = [9.9, 20.95, 29.95].map((rate) => ({
+      key: `card-${rate}`,
+      providerId: `issuer:card-${rate}`,
+      provider: `Issuer ${rate}`,
+      product: "Card",
+      rate,
+      group: "Purchase rate",
+    }));
+    const bins = buildRateDistribution(cards);
+    expect(bins.reduce((sum, bin) => sum + bin.total, 0)).toBe(3);
+    for (const bin of bins) {
+      expect(bin.label).toBe(`${bin.min}–${bin.max}%`);
+    }
   });
 
   test("summarises all lending families side-by-side", () => {
@@ -462,6 +483,22 @@ describe("dashboard analytics", () => {
 
     expect(isEquityBackedSpecial(asbEquity)).toBe(true);
     expect(isEquityBackedSpecial(kiwiLowEquity)).toBe(false);
+
+    // Condition wordings published by the Bank of India, CFML and NBS collectors.
+    const lvrCapped = [
+      "LVR up to 80%; lending criteria and low-equity adjustments apply.",
+      "Floating rate. LVR limit 80%; credit score above 700; fees and lending criteria apply.",
+    ];
+    for (const condition of lvrCapped) {
+      expect(isEquityBackedSpecial({ ...kiwiLowEquity, condition })).toBe(true);
+    }
+    expect(
+      isEquityBackedSpecial({
+        ...kiwiLowEquity,
+        condition:
+          "LVR greater than 80% and less than 85%; residential term or redraw loans only.",
+      })
+    ).toBe(false);
 
     const allTermsDefault = filterDashboardRows(
       extended,

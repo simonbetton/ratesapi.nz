@@ -18,7 +18,7 @@ import {
   buildPlanBreakdown,
 } from "../../lib/dashboard-analytics";
 import type { PlanBreakdownMetric } from "../../lib/dashboard-analytics";
-import type { Category, RateRow } from "../../lib/rates-data";
+import type { RateRow } from "../../lib/rates-data";
 import { formatRate, hasValue, isBigFiveBank } from "../../lib/rates-stats";
 import { cn } from "../../lib/utils";
 import {
@@ -54,7 +54,7 @@ function heatCellClass(heat: number): string {
   return "is-heat-5";
 }
 
-function MortgageHeatmapCard({
+export function MortgageHeatmapCard({
   rows,
   activeTerm,
   selectedProviderId,
@@ -65,7 +65,7 @@ function MortgageHeatmapCard({
   selectedProviderId: string | null;
   onSelectCell: (providerId: string, term: string) => void;
 }) {
-  const matrix = useMemo(() => buildMortgageMatrix(rows, 12), [rows]);
+  const matrix = useMemo(() => buildMortgageMatrix(rows), [rows]);
 
   return (
     <DashboardCard
@@ -159,7 +159,7 @@ function MortgageHeatmapCard({
   );
 }
 
-function CreditCardScatterCard({
+export function CreditCardScatterCard({
   rows,
   onSelectProvider,
 }: {
@@ -342,7 +342,7 @@ function CreditCardScatterCard({
   );
 }
 
-function LoanPlanBreakdownCard({
+export function LoanPlanBreakdownCard({
   rows,
   onSelectPlan,
 }: {
@@ -523,47 +523,5 @@ function LoanPlanBreakdownCard({
         </div>
       )}
     </DashboardCard>
-  );
-}
-
-export function ContextDeepDiveCard({
-  category,
-  allCategoryRows,
-  filteredRows,
-  activeTerm,
-  selectedProviderId,
-  onSelectCell,
-  onSelectProvider,
-  onSelectPlan,
-}: {
-  category: Category;
-  allCategoryRows: readonly RateRow[];
-  filteredRows: readonly RateRow[];
-  activeTerm: string;
-  selectedProviderId: string | null;
-  onSelectCell: (providerId: string, term: string) => void;
-  onSelectProvider: (providerId: string) => void;
-  onSelectPlan: (plan: string) => void;
-}) {
-  if (category === "mortgage") {
-    return (
-      <MortgageHeatmapCard
-        activeTerm={activeTerm}
-        onSelectCell={onSelectCell}
-        rows={allCategoryRows}
-        selectedProviderId={selectedProviderId}
-      />
-    );
-  }
-  if (category === "credit-card") {
-    return (
-      <CreditCardScatterCard
-        onSelectProvider={onSelectProvider}
-        rows={filteredRows}
-      />
-    );
-  }
-  return (
-    <LoanPlanBreakdownCard onSelectPlan={onSelectPlan} rows={allCategoryRows} />
   );
 }

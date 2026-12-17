@@ -22,7 +22,7 @@ export const analysisPage: ContentPage = {
           ".",
         ],
         [
-          "Historical rate trends across selectable 3-month, 6-month, 12-month, and full-history windows, with Market Band, Multi-Term, and Head-to-Head Lender views built from stored ",
+          "Historical rate trends across selectable 3-month, 6-month, 12-month, and 24-month windows, with Market Band, Multi-Term, and Head-to-Head Lender views built from stored ",
           { code: "/time-series" },
           " snapshots.",
         ],

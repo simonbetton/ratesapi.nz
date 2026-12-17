@@ -53,7 +53,11 @@ import { SiteHeader } from "../header";
 import { MobileNav } from "../mobile-nav";
 import { SiteFooter } from "../static-sections";
 import { SegmentedControl } from "./chart-primitives";
-import { ContextDeepDiveCard } from "./context-deep-dive";
+import {
+  CreditCardScatterCard,
+  LoanPlanBreakdownCard,
+  MortgageHeatmapCard,
+} from "./context-deep-dive";
 import {
   CrossFamilyCard,
   RateDistributionCard,
@@ -139,10 +143,8 @@ function HistorySection({
 
   const bandPoints = useMemo(
     () =>
-      historyValue
-        ? buildHistoryBandSeries(historyValue.monthly, filters, category)
-        : [],
-    [category, filters, historyValue]
+      historyValue ? buildHistoryBandSeries(historyValue.monthly, filters) : [],
+    [filters, historyValue]
   );
 
   const kpis = useMemo(
@@ -194,6 +196,7 @@ function HistorySection({
               onWindowChange={onWindowChange}
               snapshots={historyValue.monthly}
               storedDays={historyValue.storedDays}
+              windowMedianDeltaBps={kpis.windowMedianDeltaBps}
             />
           </div>
         )
@@ -480,7 +483,7 @@ function DashboardWorkspace({
   );
 
   const lenderComparison = useMemo(
-    () => buildLenderComparison(comparisonRows, 14),
+    () => buildLenderComparison(comparisonRows),
     [comparisonRows]
   );
 
@@ -552,7 +555,7 @@ function DashboardWorkspace({
       </Suspense>
 
       <div className="dash-two-col dash-section-gap">
-        {category === "mortgage" ? (
+        {category === "mortgage" && (
           <TermCurveCard
             activeTerm={filters.term}
             curve={curveBands}
@@ -560,22 +563,21 @@ function DashboardWorkspace({
               onChangeFilters({ term: filters.term === term ? "" : term })
             }
           />
-        ) : (
-          <ContextDeepDiveCard
-            activeTerm={filters.term}
-            allCategoryRows={allTermRows}
-            category={category}
-            filteredRows={comparisonRows}
-            onSelectCell={(providerId, term) =>
-              onChangeFilters({ selectedProviderId: providerId, term })
-            }
-            onSelectPlan={(plan) =>
-              onChangeFilters({ plan: filters.plan === plan ? "" : plan })
-            }
+        )}
+        {category === "credit-card" && (
+          <CreditCardScatterCard
             onSelectProvider={(providerId) =>
               onChangeFilters({ selectedProviderId: providerId })
             }
-            selectedProviderId={filters.selectedProviderId}
+            rows={comparisonRows}
+          />
+        )}
+        {(category === "personal-loan" || category === "car-loan") && (
+          <LoanPlanBreakdownCard
+            onSelectPlan={(plan) =>
+              onChangeFilters({ plan: filters.plan === plan ? "" : plan })
+            }
+            rows={allTermRows}
           />
         )}
 
@@ -605,11 +607,8 @@ function DashboardWorkspace({
 
       {category === "mortgage" && (
         <div className="dash-section-gap">
-          <ContextDeepDiveCard
+          <MortgageHeatmapCard
             activeTerm={filters.term}
-            allCategoryRows={allTermRows}
-            category={category}
-            filteredRows={comparisonRows}
             onSelectCell={(providerId, term) =>
               onChangeFilters({
                 selectedProviderId:
@@ -620,10 +619,7 @@ function DashboardWorkspace({
                 term,
               })
             }
-            onSelectPlan={(plan) => onChangeFilters({ plan })}
-            onSelectProvider={(providerId) =>
-              onChangeFilters({ selectedProviderId: providerId })
-            }
+            rows={allTermRows}
             selectedProviderId={filters.selectedProviderId}
           />
         </div>

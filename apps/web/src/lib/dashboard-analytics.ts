@@ -9,9 +9,9 @@ import { filterRows, hasValue, isBigFiveBank, median } from "./rates-stats";
 import type { RateFilters } from "./rates-stats";
 
 export type LenderPreset = "all" | "big-five" | "challengers";
-export type TimeWindow = "3m" | "6m" | "12m" | "all";
+export type TimeWindow = "3m" | "6m" | "12m" | "24m";
 
-export interface DashboardFilterState extends RateFilters {
+export interface DashboardFilterState extends Omit<RateFilters, "bigFiveOnly"> {
   preset: LenderPreset;
   window: TimeWindow;
   selectedProviderId: string | null;
@@ -37,7 +37,6 @@ export function defaultDashboardFilters(
     plan: "",
     specialsOnly: false,
     balanceTransferOnly: false,
-    bigFiveOnly: false,
     preset: "all",
     window: "12m",
     selectedProviderId: null,
@@ -79,10 +78,10 @@ export function isEquityBackedSpecial(row: RateRow): boolean {
     return true;
   }
   const condition = row.condition ?? "";
-  if (/\bless than 20%\b/iu.test(condition)) {
+  if (/\bless than 20%/iu.test(condition)) {
     return false;
   }
-  return /\b(?:minimum 20% equity|at least 20% equity|below 20% equity|below 20%\b|lvr.{0,10}80%)\b/iu.test(
+  return /\b(?:minimum 20% equity|at least 20% equity|below 20% equity)\b|\blvr.{0,10}80%/iu.test(
     condition
   );
 }
@@ -184,16 +183,13 @@ export function sliceSnapshotsByWindow(
   snapshots: readonly HistorySnapshot[],
   window: TimeWindow
 ): HistorySnapshot[] {
-  if (window === "all" || snapshots.length === 0) {
-    return [...snapshots];
-  }
-  const monthsByWindow: Record<Exclude<TimeWindow, "all">, number> = {
+  const samplesByWindow: Record<TimeWindow, number> = {
     "3m": 4,
     "6m": 7,
     "12m": 13,
+    "24m": 25,
   };
-  const count = monthsByWindow[window];
-  return snapshots.slice(-count);
+  return snapshots.slice(-samplesByWindow[window]);
 }
 
 export interface HistoryBandPoint {
@@ -210,19 +206,12 @@ export interface HistoryBandPoint {
 
 export function buildHistoryBandSeries(
   snapshots: readonly HistorySnapshot[],
-  filters: DashboardFilterState,
-  category: Category
+  filters: DashboardFilterState
 ): HistoryBandPoint[] {
   const windowed = sliceSnapshotsByWindow(snapshots, filters.window);
-  const effectiveTerm =
-    category === "mortgage" ? filters.term || "1 year" : filters.term;
-  const effectiveFilters: DashboardFilterState = {
-    ...filters,
-    term: effectiveTerm,
-  };
 
   return windowed.map((snapshot) => {
-    const matched = filterDashboardRows(snapshot.rows, effectiveFilters, {
+    const matched = filterDashboardRows(snapshot.rows, filters, {
       ignoreSelectedProvider: true,
     });
     const rates = matched.map((row) => row.rate).filter(hasValue);
@@ -247,18 +236,10 @@ export interface MultiSeriesPoint {
   rate: number;
 }
 
-function aggregateRates(rates: readonly number[], metric: "median" | "lowest") {
-  if (metric === "lowest") {
-    return rates.length > 0 ? Math.min(...rates) : null;
-  }
-  return median(rates);
-}
-
 export function buildMultiTermHistory(
   snapshots: readonly HistorySnapshot[],
   filters: DashboardFilterState,
-  terms: readonly string[],
-  metric: "median" | "lowest" = "median"
+  terms: readonly string[]
 ): MultiSeriesPoint[] {
   const windowed = sliceSnapshotsByWindow(snapshots, filters.window);
   const points: MultiSeriesPoint[] = [];
@@ -274,7 +255,7 @@ export function buildMultiTermHistory(
         .filter((row) => row.term === term)
         .map((row) => row.rate)
         .filter(hasValue);
-      const value = aggregateRates(rates, metric);
+      const value = median(rates);
       if (value !== null) {
         points.push({
           date,
@@ -292,23 +273,16 @@ export function buildMultiTermHistory(
 export function buildLenderHistorySeries(
   snapshots: readonly HistorySnapshot[],
   filters: DashboardFilterState,
-  category: Category,
   providerIds: readonly string[]
 ): { points: MultiSeriesPoint[]; providers: { id: string; name: string }[] } {
   const windowed = sliceSnapshotsByWindow(snapshots, filters.window);
-  const effectiveTerm =
-    category === "mortgage" ? filters.term || "1 year" : filters.term;
-  const effectiveFilters: DashboardFilterState = {
-    ...filters,
-    term: effectiveTerm,
-  };
   const wanted = new Set(providerIds);
   const names = new Map<string, string>();
   const points: MultiSeriesPoint[] = [];
 
   for (const snapshot of windowed) {
     const date = new Date(`${snapshot.date}T00:00:00Z`);
-    const matched = filterDashboardRows(snapshot.rows, effectiveFilters, {
+    const matched = filterDashboardRows(snapshot.rows, filters, {
       ignoreSelectedProvider: true,
     });
     const bestByProvider = new Map<string, { name: string; rate: number }>();
@@ -439,15 +413,12 @@ export interface TermCurveBandPoint {
   term: string;
   short: string;
   lowest: number | null;
-  p10: number | null;
   q1: number | null;
   median: number | null;
   q3: number | null;
   p90: number | null;
   highest: number | null;
-  specialLowest: number | null;
   specialMedian: number | null;
-  standardLowest: number | null;
   standardMedian: number | null;
   specialDiscountBps: number | null;
   count: number;
@@ -479,16 +450,12 @@ export function buildTermCurveBands(
       term,
       short,
       lowest: rates.length > 0 ? Math.min(...rates) : null,
-      p10: percentile(rates, 0.1),
       q1: percentile(rates, 0.25),
       median: median(rates),
       q3: percentile(rates, 0.75),
       p90: percentile(rates, 0.9),
       highest: rates.length > 0 ? Math.max(...rates) : null,
-      specialLowest: specialRates.length > 0 ? Math.min(...specialRates) : null,
       specialMedian,
-      standardLowest:
-        standardRates.length > 0 ? Math.min(...standardRates) : null,
       standardMedian,
       specialDiscountBps,
       count: rates.length,
@@ -502,19 +469,16 @@ export interface LenderComparisonRow {
   isBigFive: boolean;
   bestRate: number;
   worstRate: number;
-  specialRate: number | null;
-  standardRate: number | null;
   spreadVsMedianBps: number;
   specialGapBps: number | null;
   productCount: number;
   bestProduct: string;
-  sourceUrl?: string;
 }
 
-export function buildLenderComparison(
-  rows: readonly RateRow[],
-  limit = 14
-): { items: LenderComparisonRow[]; marketMedian: number | null } {
+export function buildLenderComparison(rows: readonly RateRow[]): {
+  items: LenderComparisonRow[];
+  marketMedian: number | null;
+} {
   const allRates = rows.map((row) => row.rate).filter(hasValue);
   const marketMedian = median(allRates);
   if (marketMedian === null) {
@@ -565,8 +529,6 @@ export function buildLenderComparison(
       isBigFive: isBigFiveBank(providerId),
       bestRate: best.rate,
       worstRate: worst.rate,
-      specialRate,
-      standardRate,
       spreadVsMedianBps: toBasisPoints(best.rate - marketMedian),
       specialGapBps:
         specialRate !== null && standardRate !== null
@@ -574,31 +536,18 @@ export function buildLenderComparison(
           : null,
       productCount: sorted.length,
       bestProduct: best.product,
-      sourceUrl: best.sourceUrl,
     });
-  }
-
-  const sortedItems = items.toSorted(
-    (a, b) => a.bestRate - b.bestRate || a.provider.localeCompare(b.provider)
-  );
-  let selected = sortedItems;
-  if (sortedItems.length > limit) {
-    const lowCount = Math.ceil(limit * 0.6);
-    const highCount = limit - lowCount;
-    selected = [
-      ...sortedItems.slice(0, lowCount),
-      ...sortedItems.slice(-highCount),
-    ];
   }
 
   return {
     marketMedian,
-    items: selected,
+    items: items.toSorted(
+      (a, b) => a.bestRate - b.bestRate || a.provider.localeCompare(b.provider)
+    ),
   };
 }
 
 export interface DistributionBin {
-  id: string;
   label: string;
   min: number;
   max: number;
@@ -608,7 +557,7 @@ export interface DistributionBin {
   share: number;
 }
 
-const binSteps = [0.25, 0.5, 1, 2, 2.5, 5];
+const binSteps = [0.25, 0.5, 1, 2, 5];
 
 export function buildRateDistribution(
   rows: readonly RateRow[]
@@ -630,7 +579,6 @@ export function buildRateDistribution(
   for (let lo = start; lo < end - 0.0001; lo = Number((lo + step).toFixed(4))) {
     const hi = Number((lo + step).toFixed(4));
     bins.push({
-      id: `${lo}-${hi}`,
       label:
         step < 1 ? `${lo.toFixed(2)}%` : `${lo.toFixed(0)}–${hi.toFixed(0)}%`,
       min: lo,
@@ -677,7 +625,6 @@ export interface CrossFamilyMetric {
   highest: number;
   providers: number;
   products: number;
-  lastUpdated: string;
 }
 
 export function buildCrossFamilySummary(
@@ -722,7 +669,6 @@ export function buildCrossFamilySummary(
       highest: Math.max(...rates),
       providers: new Set(filtered.map((row) => row.providerId)).size,
       products: filtered.length,
-      lastUpdated: snapshot.lastUpdated,
     });
   }
   return results;
@@ -853,10 +799,7 @@ export interface MortgageMatrixRow {
   oneYearRate: number;
 }
 
-export function buildMortgageMatrix(
-  rows: readonly RateRow[],
-  limit = 12
-): {
+export function buildMortgageMatrix(rows: readonly RateRow[]): {
   terms: readonly { term: string; short: string }[];
   rows: MortgageMatrixRow[];
 } {
@@ -936,7 +879,7 @@ export function buildMortgageMatrix(
 
   return {
     terms: mortgageCurveTerms,
-    rows: matrixRows.slice(0, limit),
+    rows: matrixRows,
   };
 }
 

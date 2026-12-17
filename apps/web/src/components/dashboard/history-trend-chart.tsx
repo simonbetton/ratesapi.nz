@@ -5,7 +5,7 @@ import { tooltip } from "@tanstack/charts/tooltip";
 import { Chart } from "@tanstack/react-charts/core";
 import { extent } from "d3-array";
 import { scaleLinear, scaleUtc } from "d3-scale";
-import { TrendingDown, TrendingUp } from "lucide-react";
+import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import {
@@ -61,7 +61,7 @@ const timeWindows: { id: TimeWindow; label: string }[] = [
   { id: "3m", label: "3M" },
   { id: "6m", label: "6M" },
   { id: "12m", label: "12M" },
-  { id: "all", label: "All" },
+  { id: "24m", label: "24M" },
 ];
 
 function formatTooltipUtcDate(value: unknown): string {
@@ -471,6 +471,17 @@ function MultiSeriesPlot({
   );
 }
 
+function TrendIcon({ deltaBps }: { deltaBps: number }) {
+  if (deltaBps === 0) {
+    return <Minus aria-hidden="true" size={15} />;
+  }
+  return deltaBps < 0 ? (
+    <TrendingDown aria-hidden="true" className="is-down" size={15} />
+  ) : (
+    <TrendingUp aria-hidden="true" className="is-up" size={15} />
+  );
+}
+
 function TrendFooter({
   deltaBps,
   storedDays,
@@ -484,11 +495,7 @@ function TrendFooter({
         <span className="dash-insight-lead">Showing stored API snapshots</span>
       ) : (
         <span className="dash-insight-lead">
-          {deltaBps <= 0 ? (
-            <TrendingDown aria-hidden="true" className="is-down" size={15} />
-          ) : (
-            <TrendingUp aria-hidden="true" className="is-up" size={15} />
-          )}
+          <TrendIcon deltaBps={deltaBps} />
           Median rate moved{" "}
           <strong className="dash-tabular">{formatBps(deltaBps)}</strong> across
           this window
@@ -506,6 +513,7 @@ export function HistoryTrendCard({
   filters,
   currentRows,
   bandPoints,
+  windowMedianDeltaBps,
   snapshots,
   storedDays,
   onWindowChange,
@@ -514,6 +522,7 @@ export function HistoryTrendCard({
   filters: DashboardFilterState;
   currentRows: readonly RateRow[];
   bandPoints: readonly HistoryBandPoint[];
+  windowMedianDeltaBps: number | null;
   snapshots: readonly HistorySnapshot[];
   storedDays: number;
   onWindowChange: (window: TimeWindow) => void;
@@ -546,20 +555,15 @@ export function HistoryTrendCard({
     if (effectiveMode !== "multi-term") {
       return [];
     }
-    return buildMultiTermHistory(snapshots, filters, visibleTerms, "median");
+    return buildMultiTermHistory(snapshots, filters, visibleTerms);
   }, [effectiveMode, filters, snapshots, visibleTerms]);
 
   const lenderHistory = useMemo(() => {
     if (effectiveMode !== "lenders") {
       return { points: [], providers: [] };
     }
-    return buildLenderHistorySeries(
-      snapshots,
-      filters,
-      category,
-      comparisonProviderIds
-    );
-  }, [category, comparisonProviderIds, effectiveMode, filters, snapshots]);
+    return buildLenderHistorySeries(snapshots, filters, comparisonProviderIds);
+  }, [comparisonProviderIds, effectiveMode, filters, snapshots]);
 
   const termColorMap = useMemo(
     () =>
@@ -610,14 +614,9 @@ export function HistoryTrendCard({
   }
 
   const latestBand = bandPoints.at(-1);
-  const firstBand = bandPoints.at(0);
-  const deltaBps =
-    hasValue(latestBand?.median) && hasValue(firstBand?.median)
-      ? Math.round((latestBand.median - firstBand.median) * 100)
-      : null;
 
   const activeTermLabel =
-    category === "mortgage" ? filters.term || "1 year" : "all active offers";
+    category === "mortgage" ? filters.term || "all terms" : "all active offers";
 
   const modeOptions: { id: TrendViewMode; label: string }[] =
     category === "mortgage"
@@ -635,7 +634,9 @@ export function HistoryTrendCard({
     <DashboardCard
       className="dash-card-full"
       description={trendDescription(effectiveMode, activeTermLabel)}
-      footer={<TrendFooter deltaBps={deltaBps} storedDays={storedDays} />}
+      footer={
+        <TrendFooter deltaBps={windowMedianDeltaBps} storedDays={storedDays} />
+      }
       headerAction={
         <div className="dash-toolbar-group">
           <SegmentedControl
