@@ -397,7 +397,7 @@ export async function fetchHistory(
     ...pickMonthlySnapshots(storedDates, latestDate, months),
     { date: latestDate, snapshot: latestDate },
   ];
-  const recentDates = storedDates.slice(storedDates.length - recentCount);
+  const recentDates = recentCount > 0 ? storedDates.slice(-recentCount) : [];
   const neededDates = new Set([
     ...samples.map((sample) => sample.snapshot),
     ...recentDates,

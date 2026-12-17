@@ -1931,7 +1931,8 @@ pre:focus-visible {
   }
 }
 @media (max-width: 880px) {
-  #rates-home {
+  #rates-home,
+  .dash-shell {
     padding-bottom: 4.5rem;
   }
   .site-header nav {
@@ -3323,7 +3324,7 @@ pre:focus-visible {
     width: calc(100% - 1.5rem);
   }
   .dash-main {
-    padding-block: 1.5rem 5.5rem;
+    padding-top: 1.5rem;
   }
   .dash-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
