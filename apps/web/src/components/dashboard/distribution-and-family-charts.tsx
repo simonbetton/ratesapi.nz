@@ -436,9 +436,10 @@ export function RecentChangesCard({
   hikes: number;
   onSelectProvider: (providerId: string) => void;
 }) {
+  const shownEvents = events.slice(0, 8);
   const maxAbsBps = Math.max(
     25,
-    ...events.map((event) => Math.abs(event.deltaBps))
+    ...shownEvents.map((event) => Math.abs(event.deltaBps))
   );
 
   return (
@@ -460,7 +461,7 @@ export function RecentChangesCard({
         <ChartEmptyState message="No rate changes detected across the latest stored snapshots for this filter." />
       ) : (
         <ul className="dash-changes-list">
-          {events.slice(0, 8).map((event) => {
+          {shownEvents.map((event) => {
             const isCut = event.deltaBps < 0;
             const barWidth = `${Math.max(12, Math.round((Math.abs(event.deltaBps) / maxAbsBps) * 100))}%`;
             return (

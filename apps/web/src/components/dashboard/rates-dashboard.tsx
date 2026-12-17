@@ -130,8 +130,10 @@ function HistorySection({
   onSelectProvider: (providerId: string | null) => void;
 }) {
   const [, setRetryCount] = useState(0);
-  const historyResult = use(loadDashboardHistory(category));
-  const healthResult = use(loadHealth());
+  const historyPromise = loadDashboardHistory(category);
+  const healthPromise = loadHealth();
+  const historyResult = use(historyPromise);
+  const healthResult = use(healthPromise);
 
   const healthData =
     healthResult.status === "success"
@@ -477,6 +479,16 @@ function DashboardWorkspace({
     [filters, snapshot.rows]
   );
 
+  // All-plan rows (respecting preset/query) for the loan plan breakdown.
+  const allPlanRows = useMemo(
+    () =>
+      filterDashboardRows(snapshot.rows, filters, {
+        ignorePlan: true,
+        ignoreSelectedProvider: true,
+      }),
+    [filters, snapshot.rows]
+  );
+
   const curveBands = useMemo(
     () => (category === "mortgage" ? buildTermCurveBands(allTermRows) : []),
     [allTermRows, category]
@@ -574,10 +586,11 @@ function DashboardWorkspace({
         )}
         {(category === "personal-loan" || category === "car-loan") && (
           <LoanPlanBreakdownCard
+            activePlan={filters.plan}
             onSelectPlan={(plan) =>
               onChangeFilters({ plan: filters.plan === plan ? "" : plan })
             }
-            rows={allTermRows}
+            rows={allPlanRows}
           />
         )}
 

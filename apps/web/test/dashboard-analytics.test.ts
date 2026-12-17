@@ -385,8 +385,9 @@ describe("dashboard analytics", () => {
     ]);
     expect(matrix.rows[0]?.cells["1 year"]?.rate).toBe(4.99);
     expect(matrix.rows[2]?.cells["1 year"]?.heat).toBe(0);
+    expect(matrix.rows[1]?.cells["1 year"]?.heat).toBe(1);
 
-    const plans = buildPlanBreakdown([
+    const loanRows: RateRow[] = [
       {
         key: "p1",
         providerId: "institution:anz",
@@ -405,8 +406,22 @@ describe("dashboard analytics", () => {
         group: "Unsecured",
         plan: "Unsecured",
       },
-    ]);
+    ];
+    const plans = buildPlanBreakdown(loanRows);
     expect(plans.map((item) => item.plan)).toEqual(["Secured", "Unsecured"]);
+
+    const securedOnly = {
+      ...defaultDashboardFilters("car-loan"),
+      plan: "Secured",
+    };
+    expect(
+      filterDashboardRows(loanRows, securedOnly).map((row) => row.plan)
+    ).toEqual(["Secured"]);
+    expect(
+      buildPlanBreakdown(
+        filterDashboardRows(loanRows, securedOnly, { ignorePlan: true })
+      ).map((item) => item.plan)
+    ).toEqual(["Secured", "Unsecured"]);
   });
 
   test("excludes eco top-up and closed mortgage offers by default, and classifies >=20% equity tiers across all Big 5 banks", () => {

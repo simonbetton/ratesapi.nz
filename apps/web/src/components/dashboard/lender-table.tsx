@@ -120,7 +120,6 @@ export function LenderBreakdownTable({
 
   return (
     <DashboardCard
-      className="dash-card-full"
       description="Synchronized with every filter and chart selection above. Click column headers to sort."
       headerAction={
         <div className="dash-table-actions">

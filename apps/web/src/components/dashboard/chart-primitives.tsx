@@ -46,18 +46,16 @@ export function DashboardCard({
   description,
   headerAction,
   footer,
-  className,
   children,
 }: {
   title: string;
   description?: string;
   headerAction?: ReactNode;
   footer?: ReactNode;
-  className?: string;
   children: ReactNode;
 }) {
   return (
-    <section className={cn("dash-card", className)}>
+    <section className="dash-card">
       <header className="dash-card-header">
         <div className="dash-card-heading">
           <h3>{title}</h3>

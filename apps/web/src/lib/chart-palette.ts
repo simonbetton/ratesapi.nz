@@ -13,7 +13,7 @@ export const chartPalette = {
   chart6: "var(--chart-6)",
 } as const;
 
-export const categoricalPalette = [
+const categoricalPalette = [
   chartPalette.chart1,
   chartPalette.chart2,
   chartPalette.chart3,

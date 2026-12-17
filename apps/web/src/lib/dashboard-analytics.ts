@@ -44,7 +44,7 @@ export function defaultDashboardFilters(
   };
 }
 
-export function isSpecialProduct(product: string) {
+function isSpecialProduct(product: string) {
   return /\bspecial\b/iu.test(product);
 }
 
@@ -90,12 +90,16 @@ export function isEquityBackedSpecial(row: RateRow): boolean {
 export function filterDashboardRows(
   rows: readonly RateRow[],
   filters: DashboardFilterState,
-  options: { ignoreTerm?: boolean; ignoreSelectedProvider?: boolean } = {}
+  options: {
+    ignoreTerm?: boolean;
+    ignorePlan?: boolean;
+    ignoreSelectedProvider?: boolean;
+  } = {}
 ): RateRow[] {
   const effective: RateFilters = {
     query: filters.query,
     term: options.ignoreTerm ? "" : filters.term,
-    plan: filters.plan,
+    plan: options.ignorePlan ? "" : filters.plan,
     specialsOnly: false,
     balanceTransferOnly: filters.balanceTransferOnly,
     bigFiveOnly: filters.preset === "big-five",
@@ -142,7 +146,7 @@ export function percentile(
   return lo + (hi - lo) * (position - lower);
 }
 
-export function mean(values: readonly number[]): number | null {
+function mean(values: readonly number[]): number | null {
   if (values.length === 0) {
     return null;
   }
@@ -195,7 +199,6 @@ export function sliceSnapshotsByWindow(
 export interface HistoryBandPoint {
   date: Date;
   isoDate: string;
-  snapshotDate: string;
   lowest: number | null;
   q1: number | null;
   median: number | null;
@@ -218,7 +221,6 @@ export function buildHistoryBandSeries(
     return {
       date: new Date(`${snapshot.date}T00:00:00Z`),
       isoDate: snapshot.date,
-      snapshotDate: snapshot.snapshotDate,
       lowest: rates.length > 0 ? Math.min(...rates) : null,
       q1: percentile(rates, 0.25),
       median: median(rates),
@@ -750,8 +752,7 @@ function diffSnapshotPair(
 
 export function detectRecentRateChanges(
   recentSnapshots: readonly HistorySnapshot[],
-  filters: DashboardFilterState,
-  limit = 16
+  filters: DashboardFilterState
 ): { events: RateChangeEvent[]; cuts: number; hikes: number } {
   if (recentSnapshots.length < 2) {
     return { events: [], cuts: 0, hikes: 0 };
@@ -779,14 +780,12 @@ export function detectRecentRateChanges(
     }
   }
 
-  const sorted = events
-    .toSorted(
-      (a, b) =>
-        b.date.localeCompare(a.date) ||
-        Math.abs(b.deltaBps) - Math.abs(a.deltaBps) ||
-        a.provider.localeCompare(b.provider)
-    )
-    .slice(0, limit);
+  const sorted = events.toSorted(
+    (a, b) =>
+      b.date.localeCompare(a.date) ||
+      Math.abs(b.deltaBps) - Math.abs(a.deltaBps) ||
+      a.provider.localeCompare(b.provider)
+  );
 
   return { events: sorted, cuts, hikes };
 }
@@ -803,27 +802,16 @@ export function buildMortgageMatrix(rows: readonly RateRow[]): {
   terms: readonly { term: string; short: string }[];
   rows: MortgageMatrixRow[];
 } {
-  const byTermBounds = new Map<string, { min: number; max: number }>();
-  for (const { term } of mortgageCurveTerms) {
-    const rates = rows
-      .filter((row) => row.term === term)
-      .map((row) => row.rate)
-      .filter(hasValue);
-    if (rates.length > 0) {
-      byTermBounds.set(term, {
-        min: Math.min(...rates),
-        max: Math.max(...rates),
-      });
-    }
-  }
-
+  const curveTerms = new Set<string>(
+    mortgageCurveTerms.map(({ term }) => term)
+  );
   const byProvider = new Map<
     string,
     { provider: string; isBigFive: boolean; bestByTerm: Map<string, number> }
   >();
 
   for (const row of rows) {
-    if (!row.term || !hasValue(row.rate) || !byTermBounds.has(row.term)) {
+    if (!row.term || !hasValue(row.rate) || !curveTerms.has(row.term)) {
       continue;
     }
     let entry = byProvider.get(row.providerId);
@@ -841,11 +829,25 @@ export function buildMortgageMatrix(rows: readonly RateRow[]): {
     }
   }
 
-  const matrixRows: MortgageMatrixRow[] = [];
-  for (const [providerId, entry] of byProvider) {
-    if (entry.bestByTerm.size < 2) {
-      continue;
+  const multiTerm = [...byProvider].filter(
+    ([, entry]) => entry.bestByTerm.size >= 2
+  );
+
+  const byTermBounds = new Map<string, { min: number; max: number }>();
+  for (const { term } of mortgageCurveTerms) {
+    const rates = multiTerm
+      .map(([, entry]) => entry.bestByTerm.get(term))
+      .filter(hasValue);
+    if (rates.length > 0) {
+      byTermBounds.set(term, {
+        min: Math.min(...rates),
+        max: Math.max(...rates),
+      });
     }
+  }
+
+  const matrixRows: MortgageMatrixRow[] = [];
+  for (const [providerId, entry] of multiTerm) {
     const cells: Record<string, { rate: number; heat: number } | null> = {};
     for (const { term } of mortgageCurveTerms) {
       const rate = entry.bestByTerm.get(term);

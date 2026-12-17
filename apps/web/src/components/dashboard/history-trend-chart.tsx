@@ -632,7 +632,6 @@ export function HistoryTrendCard({
 
   return (
     <DashboardCard
-      className="dash-card-full"
       description={trendDescription(effectiveMode, activeTermLabel)}
       footer={
         <TrendFooter deltaBps={windowMedianDeltaBps} storedDays={storedDays} />

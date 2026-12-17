@@ -344,9 +344,11 @@ export function CreditCardScatterCard({
 
 export function LoanPlanBreakdownCard({
   rows,
+  activePlan,
   onSelectPlan,
 }: {
   rows: readonly RateRow[];
+  activePlan: string;
   onSelectPlan: (plan: string) => void;
 }) {
   const plans = useMemo(() => buildPlanBreakdown(rows), [rows]);
@@ -388,7 +390,7 @@ export function LoanPlanBreakdownCard({
             x: "lowest",
             y: "plan",
             fill: chartPalette.chart3,
-            r: 4.5,
+            r: (d) => (d.plan === activePlan ? 6.5 : 4.5),
             stroke: "var(--dash-surface)",
             strokeWidth: 1.5,
           }),
@@ -398,7 +400,7 @@ export function LoanPlanBreakdownCard({
             x: "median",
             y: "plan",
             fill: chartPalette.chart2,
-            r: 5,
+            r: (d) => (d.plan === activePlan ? 7 : 5),
             stroke: "var(--dash-surface)",
             strokeWidth: 1.5,
           }),
@@ -408,7 +410,7 @@ export function LoanPlanBreakdownCard({
             x: "highest",
             y: "plan",
             fill: chartPalette.chart5,
-            r: 4,
+            r: (d) => (d.plan === activePlan ? 6 : 4),
             stroke: "var(--dash-surface)",
             strokeWidth: 1.5,
           }),
@@ -480,7 +482,7 @@ export function LoanPlanBreakdownCard({
         },
       }
     );
-  }, [plans]);
+  }, [activePlan, plans]);
 
   return (
     <DashboardCard
