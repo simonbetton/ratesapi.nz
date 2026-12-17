@@ -1,7 +1,6 @@
 import {
   BarChart3,
   BookOpen,
-  ChartLine,
   CodeXml,
   SquareMenu,
   SquareTerminal,
@@ -44,10 +43,6 @@ export function MobileNav() {
             <a href="/analysis" onClick={closeMenu}>
               <BarChart3 aria-hidden="true" />
               Analysis
-            </a>
-            <a href="/#explorer" onClick={closeMenu}>
-              <ChartLine aria-hidden="true" />
-              Explore
             </a>
             <a href={apiLinks.docs} onClick={closeMenu}>
               <BookOpen aria-hidden="true" />
