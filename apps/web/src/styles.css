@@ -1930,7 +1930,7 @@ pre:focus-visible {
     gap: 2.5rem;
   }
 }
-@media (max-width: 840px) {
+@media (max-width: 880px) {
   #rates-home {
     padding-bottom: 4.5rem;
   }
@@ -2815,17 +2815,15 @@ pre:focus-visible {
 }
 
 .dash-chart-tooltip {
-  z-index: 40;
+  --ts-chart-tooltip-background: var(--dash-tooltip-bg);
+  --ts-chart-tooltip-color: var(--dash-ink);
+  --ts-chart-tooltip-border: 1px solid var(--dash-tooltip-border);
+  --ts-chart-tooltip-border-radius: 0.55rem;
+  --ts-chart-tooltip-shadow: 0 10px 28px rgb(0 0 0 / 0.14);
+  --ts-chart-tooltip-padding: 0.6rem 0.75rem;
+  --ts-chart-tooltip-font:
+    500 0.75rem/1.3 Inter, system-ui, -apple-system, sans-serif;
   min-width: 175px;
-  padding: 0.6rem 0.75rem;
-  border-radius: 0.55rem;
-  border: 1px solid var(--dash-tooltip-border);
-  background: var(--dash-tooltip-bg);
-  color: var(--dash-ink);
-  font-family: Inter, system-ui, -apple-system, sans-serif;
-  font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
-  box-shadow: 0 10px 28px rgb(0 0 0 / 0.14);
 }
 
 .dash-chart-empty {

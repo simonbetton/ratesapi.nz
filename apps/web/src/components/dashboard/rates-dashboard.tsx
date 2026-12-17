@@ -145,7 +145,9 @@ function HistorySection({
 
   const bandPoints = useMemo(
     () =>
-      historyValue ? buildHistoryBandSeries(historyValue.monthly, filters) : [],
+      historyValue
+        ? buildHistoryBandSeries(historyValue.snapshots, filters)
+        : [],
     [filters, historyValue]
   );
 
@@ -196,7 +198,7 @@ function HistorySection({
               currentRows={currentRows}
               filters={filters}
               onWindowChange={onWindowChange}
-              snapshots={historyValue.monthly}
+              snapshots={historyValue.snapshots}
               storedDays={historyValue.storedDays}
               windowMedianDeltaBps={kpis.windowMedianDeltaBps}
             />

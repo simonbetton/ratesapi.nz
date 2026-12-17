@@ -5,7 +5,13 @@ import type {
   RatesSnapshot,
 } from "./rates-data";
 import { categories, mortgageCurveTerms } from "./rates-data";
-import { filterRows, hasValue, isBigFiveBank, median } from "./rates-stats";
+import {
+  filterRows,
+  hasValue,
+  isBigFiveBank,
+  isSpecialProduct,
+  median,
+} from "./rates-stats";
 import type { RateFilters } from "./rates-stats";
 
 export type LenderPreset = "all" | "big-five" | "challengers";
@@ -42,10 +48,6 @@ export function defaultDashboardFilters(
     selectedProviderId: null,
     includePromoAndClosed: false,
   };
-}
-
-function isSpecialProduct(product: string) {
-  return /\bspecial\b/iu.test(product);
 }
 
 /**

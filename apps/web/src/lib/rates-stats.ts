@@ -22,6 +22,10 @@ export function isBigFiveBank(providerId: string) {
   return bigFiveBankSlugs.has(providerId.slice(providerId.indexOf(":") + 1));
 }
 
+export function isSpecialProduct(product: string) {
+  return /\bspecial\b/iu.test(product);
+}
+
 export function hasValue<T>(value: T | null | undefined): value is T {
   return value !== null && value !== undefined;
 }
@@ -45,7 +49,7 @@ export function filterRows(rows: readonly RateRow[], filters: RateFilters) {
         `${row.provider} ${row.product}`.toLowerCase().includes(query)) &&
       (!filters.term || row.term === filters.term) &&
       (!filters.plan || row.plan === filters.plan) &&
-      (!filters.specialsOnly || /\bspecial\b/iu.test(row.product)) &&
+      (!filters.specialsOnly || isSpecialProduct(row.product)) &&
       (!filters.balanceTransferOnly || hasValue(row.balanceTransferRate)) &&
       (!filters.bigFiveOnly || isBigFiveBank(row.providerId))
   );

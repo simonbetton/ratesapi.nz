@@ -43,7 +43,7 @@ test("dashboard history samples each stored month and keeps the recent snapshots
     throw new Error(result.message);
   }
   expect(result.value.storedDays).toBe(2);
-  expect(result.value.monthly.map((sample) => sample.snapshotDate)).toEqual(
+  expect(result.value.snapshots.map((sample) => sample.snapshotDate)).toEqual(
     dates
   );
   expect(result.value.recent.map((sample) => sample.date)).toEqual(dates);

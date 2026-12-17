@@ -1,17 +1,14 @@
 import {
   categories,
-  categoryInfo,
+  fetchHistory,
   fetchJson,
-  fetchSnapshot,
   forgetCategory,
-  isTimeSeries,
   loadLatest,
-  pickMonthlySnapshots,
 } from "./rates-data";
 import type {
   Category,
-  HistorySnapshot,
   Loaded,
+  RateHistory,
   RatesSnapshot,
 } from "./rates-data";
 import { apiUrl } from "./site-urls";
@@ -29,23 +26,10 @@ export interface ApiHealth {
   dataSets: HealthDataSet[];
 }
 
-export interface DashboardHistory {
-  /** Monthly samples spanning up to 24 months, oldest first. */
-  monthly: HistorySnapshot[];
-  /** Most recent distinct stored snapshots (newest last) for rate-change deltas. */
-  recent: HistorySnapshot[];
-  storedDays: number;
-}
-
 export type AllFamilySnapshots = Record<Category, Loaded<RatesSnapshot>>;
 
 const maxHistoryMonths = 24;
 const recentSnapshotLimit = 5;
-
-const incompleteHistory: Loaded<never> = {
-  status: "error",
-  message: "Some rate history could not be loaded. Try again.",
-};
 
 function isHealthDataSet(value: unknown): value is HealthDataSet {
   if (typeof value !== "object" || value === null) {
@@ -87,82 +71,8 @@ async function fetchHealth(): Promise<Loaded<ApiHealth>> {
   return { status: "success", value: result.value };
 }
 
-async function fetchDashboardHistory(
-  category: Category
-): Promise<Loaded<DashboardHistory>> {
-  const index = await fetchJson(
-    apiUrl(`${categoryInfo(category).path}/time-series`)
-  );
-  if (index.status === "error" || !isTimeSeries(index.value)) {
-    return {
-      status: "error",
-      message: "Historical time series is unavailable.",
-    };
-  }
-
-  const sortedDates = index.value.availableDates.toSorted();
-  const latestDate = sortedDates.at(-1);
-  if (!latestDate) {
-    return {
-      status: "success",
-      value: { monthly: [], recent: [], storedDays: 0 },
-    };
-  }
-
-  const picks = pickMonthlySnapshots(sortedDates, latestDate, maxHistoryMonths);
-  const recentDates = sortedDates.slice(-recentSnapshotLimit);
-
-  const neededDates = [
-    ...new Set([
-      ...picks.map((pick) => pick.snapshot),
-      ...recentDates,
-      latestDate,
-    ]),
-  ];
-
-  const fetched = await Promise.all(
-    neededDates.map((date) => fetchSnapshot(category, date))
-  );
-
-  const byDate = new Map<string, HistorySnapshot>();
-  for (const snapshot of fetched) {
-    if (snapshot) {
-      byDate.set(snapshot.date, snapshot);
-    }
-  }
-
-  const monthly: HistorySnapshot[] = [];
-  for (const { date, snapshot } of [
-    ...picks,
-    { date: latestDate, snapshot: latestDate },
-  ]) {
-    const stored = byDate.get(snapshot);
-    if (!stored) {
-      return incompleteHistory;
-    }
-    monthly.push({ date, snapshotDate: snapshot, rows: stored.rows });
-  }
-
-  const recent: HistorySnapshot[] = [];
-  for (const date of recentDates) {
-    const stored = byDate.get(date);
-    if (!stored) {
-      return incompleteHistory;
-    }
-    recent.push(stored);
-  }
-
-  return {
-    status: "success",
-    value: { monthly, recent, storedDays: sortedDates.length },
-  };
-}
-
 let healthPromise: Promise<Loaded<ApiHealth>> | undefined;
-const dashboardHistoryCache = new Map<
-  Category,
-  Promise<Loaded<DashboardHistory>>
->();
+const dashboardHistoryCache = new Map<Category, Promise<Loaded<RateHistory>>>();
 let allFamiliesPromise: Promise<AllFamilySnapshots> | undefined;
 
 export function loadHealth() {
@@ -176,7 +86,7 @@ export function loadDashboardHistory(
 ) {
   let promise = dashboardHistoryCache.get(category);
   if (!promise || options.retry) {
-    promise = fetchDashboardHistory(category);
+    promise = fetchHistory(category, maxHistoryMonths, recentSnapshotLimit);
     dashboardHistoryCache.set(category, promise);
   }
   return promise;
