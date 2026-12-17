@@ -18,7 +18,7 @@ export const bigFiveBankNames = "ANZ, ASB, BNZ, Kiwibank, and Westpac";
 // "institution:anz" and "issuer:anz".
 const bigFiveBankSlugs = new Set(["anz", "asb", "bnz", "kiwibank", "westpac"]);
 
-function isBigFiveBank(providerId: string) {
+export function isBigFiveBank(providerId: string) {
   return bigFiveBankSlugs.has(providerId.slice(providerId.indexOf(":") + 1));
 }
 
@@ -214,6 +214,18 @@ export function historyPointLabel({
     return sample;
   }
   return `${sample} (snapshot from ${historyDay.format(new Date(snapshotDate))})`;
+}
+
+export function distinctPlans(rows: readonly RateRow[]) {
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    if (row.plan) {
+      counts.set(row.plan, (counts.get(row.plan) ?? 0) + 1);
+    }
+  }
+  return [...counts.entries()]
+    .toSorted((a, b) => b[1] - a[1])
+    .map(([plan]) => plan);
 }
 
 export function formatRate(value: number) {

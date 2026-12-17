@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   BookOpen,
   ChartLine,
   CodeXml,
@@ -40,7 +41,11 @@ export function MobileNav() {
         </button>
         <div className="mobile-nav-menu" id={menuId} popover="auto">
           <div className="mobile-nav-links">
-            <a href="#explorer" onClick={closeMenu}>
+            <a href="/analysis" onClick={closeMenu}>
+              <BarChart3 aria-hidden="true" />
+              Analysis
+            </a>
+            <a href="/#explorer" onClick={closeMenu}>
               <ChartLine aria-hidden="true" />
               Explore
             </a>
@@ -54,7 +59,7 @@ export function MobileNav() {
             </a>
             <a
               className="mobile-nav-primary"
-              href="#quickstart"
+              href="/#quickstart"
               onClick={closeMenu}
             >
               <SquareTerminal aria-hidden="true" />

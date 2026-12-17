@@ -21,6 +21,9 @@ export function HeroSection() {
               Make your first request{" "}
               <ArrowRight size={17} aria-hidden="true" />
             </a>
+            <a className="text-link" href="/analysis">
+              Open analysis dashboard <span aria-hidden="true">→</span>
+            </a>
             <a className="text-link" href={apiLinks.quickstart}>
               Explore the API docs <span aria-hidden="true">↗</span>
             </a>

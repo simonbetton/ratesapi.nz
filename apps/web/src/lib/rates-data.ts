@@ -86,7 +86,7 @@ export interface HistorySnapshot {
   rows: RateRow[];
 }
 
-interface RateHistory {
+export interface RateHistory {
   snapshots: HistorySnapshot[];
   /** Total stored dates in the dataset's history index. */
   storedDays: number;
@@ -141,7 +141,10 @@ export interface ApiRates {
   lastUpdated: string;
 }
 
-function isApiRates(value: unknown, payloadType: string): value is ApiRates {
+export function isApiRates(
+  value: unknown,
+  payloadType: string
+): value is ApiRates {
   if (typeof value !== "object" || value === null) {
     return false;
   }
@@ -249,7 +252,7 @@ export function toRows(category: Category, payload: ApiRates): RateRow[] {
   );
 }
 
-async function fetchJson(url: string): Promise<Loaded<unknown>> {
+export async function fetchJson(url: string): Promise<Loaded<unknown>> {
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
     if (!response.ok) {
@@ -288,12 +291,12 @@ async function fetchLatest(category: Category): Promise<Loaded<RatesSnapshot>> {
   };
 }
 
-interface TimeSeriesPayload {
+export interface TimeSeriesPayload {
   timeSeries: Record<string, unknown>;
   availableDates: string[];
 }
 
-function isTimeSeries(value: unknown): value is TimeSeriesPayload {
+export function isTimeSeries(value: unknown): value is TimeSeriesPayload {
   if (typeof value !== "object" || value === null) {
     return false;
   }
@@ -308,7 +311,7 @@ function isTimeSeries(value: unknown): value is TimeSeriesPayload {
   );
 }
 
-async function fetchSnapshot(
+export async function fetchSnapshot(
   category: Category,
   date: string
 ): Promise<HistorySnapshot | null> {

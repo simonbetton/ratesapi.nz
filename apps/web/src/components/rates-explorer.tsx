@@ -24,6 +24,7 @@ import type { Category, RateRow, RatesSnapshot } from "../lib/rates-data";
 import {
   bigFiveBankNames,
   defaultFilters,
+  distinctPlans,
   filterRows,
   formatAdvertisedRate,
   formatRate,
@@ -70,7 +71,11 @@ export function RatesExplorer() {
         <p>
           Everything below is loaded from the API in your browser. Filter and
           sort the latest rows, spot the lowest rate in each set, and see how
-          rates have moved over the past year.
+          rates have moved over the past year. Want yield curves, lender
+          spreads, and distribution analytics?{" "}
+          <a className="text-link" href="/analysis">
+            Open the full analysis dashboard →
+          </a>
         </p>
       </div>
       <div className="explorer">
@@ -166,18 +171,6 @@ function CategoryView({
   return (
     <CategoryData category={category} snapshot={result.value} stale={stale} />
   );
-}
-
-function distinctPlans(rows: readonly RateRow[]) {
-  const counts = new Map<string, number>();
-  for (const row of rows) {
-    if (row.plan) {
-      counts.set(row.plan, (counts.get(row.plan) ?? 0) + 1);
-    }
-  }
-  return [...counts.entries()]
-    .toSorted((a, b) => b[1] - a[1])
-    .map(([plan]) => plan);
 }
 
 function CategoryData({
