@@ -10,7 +10,11 @@ import {
 import { Suspense, use, useDeferredValue, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
-import { trackEvent, trackThrottledEvent } from "../lib/analytics";
+import {
+  trackDebouncedEvent,
+  trackEvent,
+  trackThrottledEvent,
+} from "../lib/analytics";
 import { seriesColors } from "../lib/chart-palette";
 import { useInViewOnce } from "../lib/dom-hooks";
 import {
@@ -323,7 +327,7 @@ function ExplorerFilters({
           onChange={(event) => {
             const nextQuery = event.target.value;
             const trimmed = nextQuery.trim();
-            trackThrottledEvent(
+            trackDebouncedEvent(
               `explorer-search:${category}`,
               trimmed.toLowerCase(),
               800,

@@ -291,7 +291,7 @@ interface ThrottleRecord {
 const throttleState = new Map<string, ThrottleRecord>();
 
 /**
- * Throttles and deduplicates high-frequency events (e.g. chart hover/focus or search typing).
+ * Throttles and deduplicates high-frequency events (e.g. chart hover/focus).
  * Emits immediately on the first interaction for a bucket, then suppresses repeats within
  * `cooldownMs` or for the same `dedupeKey`.
  */
@@ -321,7 +321,60 @@ export function trackThrottledEvent<K extends AnalyticsEventName>(
   return true;
 }
 
-/** Clears throttle buckets (useful in unit tests). */
+interface DebounceRecord {
+  timer: ReturnType<typeof setTimeout> | null;
+  lastEmittedKey: string | null;
+}
+
+const debounceState = new Map<string, DebounceRecord>();
+
+/**
+ * Debounces and deduplicates text-input events (e.g. search queries).
+ * Waits `delayMs` after the last call in a bucket before emitting the final value,
+ * skipping emission if the settled `dedupeKey` matches the last emitted key.
+ */
+export function trackDebouncedEvent<K extends AnalyticsEventName>(
+  bucket: string,
+  dedupeKey: string,
+  delayMs: number,
+  name: K,
+  properties: AnalyticsEventMap[K]
+): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+  const existing = debounceState.get(bucket);
+  if (existing?.timer !== null && existing?.timer !== undefined) {
+    clearTimeout(existing.timer);
+  }
+  const lastEmittedKey = existing?.lastEmittedKey ?? null;
+  const timer = setTimeout(() => {
+    const current = debounceState.get(bucket);
+    if (!current || current.timer !== timer) {
+      return;
+    }
+    current.timer = null;
+    if (current.lastEmittedKey === dedupeKey) {
+      return;
+    }
+    current.lastEmittedKey = dedupeKey;
+    trackEvent(
+      name,
+      ...([properties] as Record<string, never> extends AnalyticsEventMap[K]
+        ? [properties?: AnalyticsEventMap[K]]
+        : [properties: AnalyticsEventMap[K]])
+    );
+  }, delayMs);
+  debounceState.set(bucket, { timer, lastEmittedKey });
+}
+
+/** Clears throttle and debounce buckets (useful in unit tests). */
 export function resetAnalyticsThrottle(): void {
   throttleState.clear();
+  for (const record of debounceState.values()) {
+    if (record.timer !== null) {
+      clearTimeout(record.timer);
+    }
+  }
+  debounceState.clear();
 }

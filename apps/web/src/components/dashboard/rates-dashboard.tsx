@@ -15,7 +15,7 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { trackEvent, trackThrottledEvent } from "../../lib/analytics";
+import { trackDebouncedEvent, trackEvent } from "../../lib/analytics";
 import {
   buildCrossFamilySummary,
   buildHistoryBandSeries,
@@ -420,7 +420,7 @@ function DashboardFilterBar({
             onChange={(event) => {
               const nextQuery = event.target.value;
               const trimmed = nextQuery.trim();
-              trackThrottledEvent(
+              trackDebouncedEvent(
                 `analysis-search:${category}`,
                 trimmed.toLowerCase(),
                 800,

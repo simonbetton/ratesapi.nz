@@ -14,6 +14,7 @@ import {
   resetAnalyticsThrottle,
   sanitizeProperties,
   setAnalyticsSink,
+  trackDebouncedEvent,
   trackEvent,
   trackThrottledEvent,
 } from "../src/lib/analytics";
@@ -293,6 +294,61 @@ describe("analytics helper", () => {
         },
       },
     ]);
+  });
+
+  test("debounces search input bursts and emits only the final settled query", async () => {
+    const events: RecordedEvent[] = [];
+    setAnalyticsSink((name, properties) => {
+      events.push({ name, properties });
+    });
+
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      writable: true,
+      value: {},
+    });
+
+    trackDebouncedEvent(
+      "explorer-search:mortgage",
+      "a",
+      20,
+      "explorer_filter_change",
+      { category: "mortgage", filter: "search", value: "a" }
+    );
+    trackDebouncedEvent(
+      "explorer-search:mortgage",
+      "an",
+      20,
+      "explorer_filter_change",
+      { category: "mortgage", filter: "search", value: "an" }
+    );
+    trackDebouncedEvent(
+      "explorer-search:mortgage",
+      "anz",
+      20,
+      "explorer_filter_change",
+      { category: "mortgage", filter: "search", value: "anz" }
+    );
+
+    expect(events).toEqual([]);
+    await Bun.sleep(40);
+
+    expect(events).toEqual([
+      {
+        name: "explorer_filter_change",
+        properties: { category: "mortgage", filter: "search", value: "anz" },
+      },
+    ]);
+
+    trackDebouncedEvent(
+      "explorer-search:mortgage",
+      "anz",
+      20,
+      "explorer_filter_change",
+      { category: "mortgage", filter: "search", value: "anz" }
+    );
+    await Bun.sleep(40);
+    expect(events).toHaveLength(1);
   });
 });
 
