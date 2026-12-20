@@ -217,6 +217,89 @@ describe("direct source parsers", () => {
       ]
     );
     expect(rates.every(({ rateType }) => rateType === "from")).toBe(true);
+
+    const url = "https://www.welcome.co.nz/borrow/";
+    const updatedHtml = (pages.get(url) ?? "")
+      .replace("18 months - from 6.95%", "3 years - from 7.45%")
+      .replace("2 years - from 7.25%", "2 years - from 7.45%");
+    expect(
+      source("welcome-mortgage")
+        .parse(new Map([[url, updatedHtml]]))
+        .map(({ termInMonths, rate }) => [termInMonths, rate])
+    ).toEqual([
+      [6, 6.85],
+      [12, 6.95],
+      [36, 7.45],
+      [24, 7.45],
+      [null, 6.75],
+    ]);
+  });
+
+  test("First Mortgage Trust parses Standard and Development rates across lending cap changes", () => {
+    const url = "https://fmt.co.nz/lending-criteria-and-rates/";
+    const adapter = source("fmt-mortgage");
+    expect(adapter.parse(pages)).toEqual([
+      {
+        product: "Standard - from",
+        rate: 6.95,
+        rateType: "from",
+        termInMonths: null,
+        term: "By agreement",
+        condition:
+          "Loans up to $5 million; actual rate depends on credit assessment and security. Larger loans are priced individually.",
+        sourceUrl: url,
+      },
+      {
+        product: "Development - from",
+        rate: 7.35,
+        rateType: "from",
+        termInMonths: null,
+        term: "By agreement",
+        condition:
+          "Loans up to $5 million; actual rate depends on credit assessment and security. Larger loans are priced individually.",
+        sourceUrl: url,
+      },
+    ]);
+
+    const updatedHtml = (pages.get(url) ?? "")
+      .replace(
+        "from 6.95% on lending up to $5m",
+        "from 7.30% on lending up to $3m"
+      )
+      .replace(
+        "from 7.35% on lending up to $5m",
+        "from 7.90% on lending up to $3m"
+      );
+    expect(adapter.parse(new Map([[url, updatedHtml]]))).toEqual([
+      {
+        product: "Standard - from",
+        rate: 7.3,
+        rateType: "from",
+        termInMonths: null,
+        term: "By agreement",
+        condition:
+          "Loans up to $3 million; actual rate depends on credit assessment and security. Larger loans are priced individually.",
+        sourceUrl: url,
+      },
+      {
+        product: "Development - from",
+        rate: 7.9,
+        rateType: "from",
+        termInMonths: null,
+        term: "By agreement",
+        condition:
+          "Loans up to $3 million; actual rate depends on credit assessment and security. Larger loans are priced individually.",
+        sourceUrl: url,
+      },
+    ]);
+
+    const missingDevelopment = updatedHtml.replace(
+      "Development Loans",
+      "Commercial Loans"
+    );
+    expect(() => adapter.parse(new Map([[url, missingDevelopment]]))).toThrow(
+      "found 0"
+    );
   });
 
   test("Welcome ignores commercial cards and rejects missing or duplicate residential rows", () => {

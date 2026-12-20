@@ -340,22 +340,23 @@ export const additionalSources: DirectSource[] = [
     urls: [fmt],
     parse(pages) {
       const text = plainText(page(pages, fmt));
-      return ["Standard", "Development"].map((name) => ({
-        product: `${name} - from`,
-        rate: percentage(
-          requiredMatch(
-            text,
-            / Loans: from (?<rate>[\d.]+)% on lending up to \$5m/gu,
-            name
-          )[1] ?? ""
-        ),
-        rateType: "from",
-        termInMonths: null,
-        term: "By agreement",
-        condition:
-          "Loans up to $5 million; actual rate depends on credit assessment and security. Larger loans are priced individually.",
-        sourceUrl: fmt,
-      }));
+      return ["Standard", "Development"].map((name) => {
+        const match = requiredMatch(
+          text,
+          / Loans\s*:\s*from (?<rate>[\d.]+)% on lending up to \$(?<limit>\d+(?:\.\d+)?)m/gu,
+          name
+        );
+        const limit = match[2] ?? "";
+        return {
+          product: `${name} - from`,
+          rate: percentage(match[1] ?? ""),
+          rateType: "from",
+          termInMonths: null,
+          term: "By agreement",
+          condition: `Loans up to $${limit} million; actual rate depends on credit assessment and security. Larger loans are priced individually.`,
+          sourceUrl: fmt,
+        };
+      });
     },
   },
   single(
@@ -397,20 +398,25 @@ export const additionalSources: DirectSource[] = [
           ),
         1
       );
-      const matches = requireCount(
-        $(fixed)
-          .find("li")
-          .toArray()
-          .map((row) =>
-            requiredMatch(
-              plainText($.html(row)),
-              /^(?<term>\d+ (?:months|years)) - from (?<rate>[\d.]+)%$/gu
-            )
-          ),
-        4
-      );
+      const matches = $(fixed)
+        .find("li")
+        .toArray()
+        .map((row) =>
+          requiredMatch(
+            plainText($.html(row)),
+            /^(?<term>\d+ (?:months|years)) - from (?<rate>[\d.]+)%$/gu
+          )
+        );
+      if (matches.length < 4) {
+        throw new Error(
+          `Expected at least 4 Welcome residential fixed rates, found ${matches.length}`
+        );
+      }
       const terms = new Set(matches.map((match) => termMonths(match[1] ?? "")));
-      if ([6, 12, 18, 24].some((term) => !terms.has(term))) {
+      if (terms.size !== matches.length) {
+        throw new Error("Welcome has duplicate residential mortgage terms");
+      }
+      if ([6, 12, 24].some((term) => !terms.has(term))) {
         throw new Error(
           "Welcome is missing a reviewed residential mortgage term"
         );
