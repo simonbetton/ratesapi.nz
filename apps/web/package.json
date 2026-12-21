@@ -27,7 +27,7 @@
     "@vercel/analytics": "^2.0.1",
     "clsx": "^2.1.1",
     "d3-array": "3.2.4",
-    "d3-scale": "4.0.2",
+    "d3-scale": "4.0.3",
     "d3-shape": "3.2.0",
     "lucide-react": "^1.89.0",
     "react": "catalog:",
