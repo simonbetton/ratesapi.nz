@@ -102,7 +102,19 @@ async function readSourceResponse(
   if (!body.trim()) {
     throw new Error(`Empty response at ${target}`);
   }
+  if (isBotChallengeResponse(response, body)) {
+    throw new SourceUnavailableError(`Bot protection challenge at ${target}`, {
+      retryable: false,
+    });
+  }
   return body;
+}
+
+function isBotChallengeResponse(response: Response, body: string): boolean {
+  return (
+    response.headers.get("server")?.toLowerCase() === "rdwr" &&
+    /<title>\s*Radware Page\s*<\/title>/iu.test(body)
+  );
 }
 
 async function fetchFirstParty(
