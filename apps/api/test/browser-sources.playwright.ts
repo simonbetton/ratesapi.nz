@@ -934,6 +934,39 @@ setTimeout(() => {
     }
   });
 
+  test("an Imperva block page is an outage, but a changed page behind Imperva is not", async () => {
+    // Structure of the HTTP 200 page Resimac served on 27 December 2026, without its request identifiers.
+    const blocked = await fixtureBrowser(
+      '<iframe id="main-iframe" src="/_Incapsula_Resource?SWUDNSAI=31&edet=12">Request unsuccessful. Incapsula incident ID: 0</iframe>'
+    );
+    const changed = await fixtureBrowser(
+      '<script src="/_Incapsula_Resource?SWJIYLWA=1"></script><p>The rate disclosure has changed.</p>'
+    );
+    const readiness = { selector: "td", minimumRates: 1 };
+    try {
+      const outage = await renderPage(
+        blocked.browser,
+        url,
+        readiness,
+        500
+      ).catch((caughtError: unknown) => caughtError);
+      expect(outage).toBeInstanceOf(SourceUnavailableError);
+      expect(String(outage)).toContain("Bot protection challenge");
+      const failure = await renderPage(
+        changed.browser,
+        url,
+        readiness,
+        500
+      ).catch((caughtError: unknown) => caughtError);
+      expect(failure).toBeInstanceOf(Error);
+      expect(failure).not.toBeInstanceOf(SourceUnavailableError);
+      expect(blocked.browser.contexts()).toHaveLength(0);
+    } finally {
+      await blocked.close();
+      await changed.close();
+    }
+  });
+
   test("rejects cross-origin redirects before contacting the new origin", async () => {
     const fixture = await fixtureBrowser(html, 200, true);
     try {
