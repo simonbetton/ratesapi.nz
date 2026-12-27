@@ -19,6 +19,29 @@ const icbc =
   "https://nz.icbc.com.cn/ICBC/%E6%B5%B7%E5%A4%96%E5%88%86%E8%A1%8C/%E5%B7%A5%E9%93%B6%E6%96%B0%E8%A5%BF%E5%85%B0%E7%BD%91%E7%AB%99/EN/RatesFees/HomeLoans/HomeLoan.htm";
 const resimac = "https://www.resimac.co.nz/home-loans/rates-all";
 
+const resimacTerms = [null, 12, 24, 36, 48, 60];
+
+/** Read terms from the table's header row, so a moved or added column cannot shift a rate. */
+function resimacFixedRows([header = [], ...rows]: string[][]) {
+  const terms = header
+    .slice(1)
+    .map((label) => termMonths(label.replace(/\byr\b/u, "year")));
+  if (
+    new Set(terms).size !== terms.length ||
+    resimacTerms.some((term) => !terms.includes(term)) ||
+    rows.some((row) => row.length !== header.length)
+  ) {
+    throw new Error(`Resimac fixed term columns changed: ${header.join("|")}`);
+  }
+  return rows.map(([tier = "", ...cells]) => ({
+    tier,
+    rates: terms.map((termInMonths, index) => ({
+      termInMonths,
+      rate: percentage(cells[index] ?? ""),
+    })),
+  }));
+}
+
 export const otherMortgageSources: DirectSource[] = [
   {
     id: "baroda-mortgage",
@@ -160,46 +183,37 @@ export const otherMortgageSources: DirectSource[] = [
       if (headings.join("|") !== expectedHeadings.join("|")) {
         throw new Error("Resimac table order or headings changed");
       }
-      const rows = $(".resimac-library--table_row_layout")
-        .toArray()
-        .map((r) =>
-          $(r)
-            .children()
-            .toArray()
-            .map((c) => $(c).text().replaceAll(/\s+/gu, " ").trim())
-        );
-      const fixedHeaders = rows.filter(
-        (row) => row.length === 7 && row[2]?.toLowerCase() === "1 year"
+      const grids = tables.map((table) =>
+        $(table)
+          // Header rows dropped the library prefix in December 2026.
+          .find(".resimac-library--table_row_layout, .table_row_layout")
+          .toArray()
+          .map((row) =>
+            $(row)
+              .children()
+              .toArray()
+              .map((cell) => $(cell).text().replaceAll(/\s+/gu, " ").trim())
+          )
       );
-      requireCount(fixedHeaders, 3);
-      for (const header of fixedHeaders) {
-        if (
-          header
-            .slice(2)
-            .map((cell) => cell.toLowerCase())
-            .join("|") !== "1 year|2 year|3 year|4 year|5 year"
-        ) {
-          throw new Error("Resimac fixed term columns changed");
-        }
-      }
-      const specialistHeaders = rows.filter((row) =>
-        row[0]?.startsWith("Specialist")
-      );
+      const specialistRows = [...(grids[2] ?? []), ...(grids[3] ?? [])];
+      const specialistHeaders = specialistRows
+        .filter((row) => row[0]?.startsWith("Specialist"))
+        .map((row) => row.join("|"))
+        .join(";");
       if (
-        specialistHeaders.map((row) => row.join("|")).join(";") !==
+        specialistHeaders !==
         "Specialist Full Doc|Clear|Plus|Assist;Specialist Alt Doc|Clear|Plus|Assist"
       ) {
-        throw new Error("Resimac specialist columns changed");
+        throw new Error(
+          `Resimac specialist columns changed: ${specialistHeaders}`
+        );
       }
-      const regular = requireCount(
-        rows.filter((r) => r.length === 7 && /% p\.a\./u.test(r[1] ?? "")),
-        4
+      const regular = [grids[0], grids[1], grids[4]].flatMap((rows) =>
+        resimacFixedRows(rows ?? [])
       );
-      if (
-        regular.map((row) => row[0]).join("|") !==
-        "≤ 80% LVR|80.01-90% LVR (OO only)|≤ 80%|≤ 65% LVR*"
-      ) {
-        throw new Error("Resimac LVR rows changed");
+      const tiers = regular.map((row) => row.tier).join("|");
+      if (tiers !== "≤ 80% LVR|80.01-90% LVR (OO only)|≤ 80% LVR|≤ 65% LVR*") {
+        throw new Error(`Resimac LVR rows changed: ${tiers}`);
       }
       const labels = [
         "Prime Full Doc ≤80% LVR",
@@ -208,9 +222,9 @@ export const otherMortgageSources: DirectSource[] = [
         "Specialist Investment ≤65% LVR",
       ];
       const rates: Observation[] = regular.flatMap((row, index) =>
-        [null, 12, 24, 36, 48, 60].map((termInMonths, col) => ({
+        row.rates.map(({ termInMonths, rate }) => ({
           product: labels[index] ?? "",
-          rate: percentage(row[col + 1] ?? ""),
+          rate,
           termInMonths,
           sourceUrl: resimac,
           condition: [
@@ -222,7 +236,9 @@ export const otherMortgageSources: DirectSource[] = [
         }))
       );
       const specialist = requireCount(
-        rows.filter((r) => r.length === 4 && /% p\.a\./u.test(r[1] ?? "")),
+        specialistRows.filter(
+          (r) => r.length === 4 && /% p\.a\./u.test(r[1] ?? "")
+        ),
         14
       );
       for (const [index, row] of specialist.entries()) {
