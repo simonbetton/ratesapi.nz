@@ -367,4 +367,23 @@ describe("HTTP outage classification", () => {
     );
     expect(error).not.toBeInstanceOf(SourceUnavailableError);
   });
+  test("HTTP 200 Radware bot challenge interstitial is reported as source unavailability", async () => {
+    const error = await createSourceFetcher(
+      async () =>
+        new Response(
+          "<!DOCTYPE html><html><head><title>Radware Page</title></head><body>Loader</body></html>",
+          {
+            status: 200,
+            headers: {
+              "content-type": "text/html; charset=UTF-8",
+              server: "rdwr",
+            },
+          }
+        )
+    )("https://bank.example/rates").catch(
+      (caughtError: unknown) => caughtError
+    );
+    expect(error).toBeInstanceOf(SourceUnavailableError);
+    expect((error as SourceUnavailableError).retryable).toBe(false);
+  });
 });

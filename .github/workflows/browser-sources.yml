@@ -44,7 +44,7 @@ concurrency:
 jobs:
   source-tests:
     name: Browser and partial-publication tests
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -77,7 +77,7 @@ jobs:
     # Browser Use charges. It requires an explicit manual run, never a PR push.
     if: github.event_name == 'workflow_dispatch'
     needs: source-tests
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
