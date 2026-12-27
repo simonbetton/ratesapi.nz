@@ -10,6 +10,8 @@ Production collectors never import this directory and never fall back to these f
 
 The Paraloan capture was refreshed on 14 December 2026 from the [costs of borrowing disclosure](https://www.paraloan.org.nz/costs-of-borrowing.htm). It keeps the overall range and default interest alongside the three product rates so tests can check that a missing product fails extraction.
 
+The Resimac entry was refreshed from its rendered rates page on 27 December 2026, after its table header rows changed. It keeps the main content, including all five rate tables, the 24-month offers and both disclaimers.
+
 The Heartland car-loan entry was refreshed from its public rates, fees and terms page on 14 November 2026. It retains the standard loan and Tesla disclosure sections, including default-interest text. Tesla now publishes separate principal-and-interest and guaranteed-future-value rates; the capture preserves the source's "Guranteed" spelling. Tests require both repayment plans and reject missing, duplicate, invalid or misplaced rates.
 
 The Avanti Finance and Welcome entries were refreshed from their public pages on 21 October 2026 after scheduled collection failed. Avanti retains the contract-specific base-variable-rate sentences, surrounding fixed-rate ranges, loan rates and default-interest text. Welcome retains the residential rate cards and lending guidelines after removal of its commercial fixed-rate card. Tests verify exact rates, reject incomplete or ambiguous disclosures, and keep commercial and default-interest rates out of residential results.
