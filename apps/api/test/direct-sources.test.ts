@@ -1697,9 +1697,13 @@ describe("document and expanded-source safeguards", () => {
     const adapter = source("resimac-mortgage");
     expect(adapter.parse(pages)).toHaveLength(68);
     const url = adapter.urls[0] ?? "";
-    for (const label of ["Clear", "1 year", "Standard Prime Full Doc Rates."]) {
+    for (const label of [
+      "Clear",
+      "1 yr fixed",
+      "Standard Prime Full Doc Rates.",
+    ]) {
       const $ = load(pages.get(url) ?? "");
-      const cell = $("h2, .resimac-library--table_row_layout > div")
+      const cell = $("h2, .table_row_layout > div")
         .filter((_, e) => $(e).text().trim() === label)
         .first();
       expect(cell.length).toBe(1);
@@ -1708,6 +1712,127 @@ describe("document and expanded-source safeguards", () => {
         adapter.parse(new Map([...pages, [url, $.html()]]))
       ).toThrow();
     }
+  });
+
+  describe("Resimac December 2026 layout", () => {
+    const adapter = source("resimac-mortgage");
+    const url = adapter.urls[0] ?? "";
+    const published = adapter.parse(pages);
+
+    /** Edit the cells of each fixed-term row. */
+    function withFixedRows(
+      edit: (cells: string[], isHeader: boolean) => string[]
+    ) {
+      const $ = load(pages.get(url) ?? "");
+      for (const element of $(
+        ".table_row_layout, .resimac-library--table_row_layout"
+      ).toArray()) {
+        const row = $(element);
+        const cells = row
+          .children()
+          .toArray()
+          .map((cell) => $(cell).text().trim());
+        if (cells.length === 7) {
+          row.html(
+            edit(cells, cells[1] === "Variable")
+              .map((cell) => `<div>${cell}</div>`)
+              .join("")
+          );
+        }
+      }
+      return new Map([...pages, [url, $.html()]]);
+    }
+
+    test("reads every fixed-term rate under its published header", () => {
+      const terms = [null, 12, 24, 36, 48, 60];
+      const table = Object.fromEntries(
+        [
+          "Prime Full Doc ≤80% LVR",
+          "Prime Full Doc 80.01–90% LVR",
+          "Prime Alt Doc ≤80% LVR",
+          "Specialist Investment ≤65% LVR",
+        ].map((product) => [
+          product,
+          terms.map(
+            (term) =>
+              published.find(
+                (rate) => rate.product === product && rate.termInMonths === term
+              )?.rate
+          ),
+        ])
+      );
+      expect(table).toEqual({
+        "Prime Full Doc ≤80% LVR": [6.44, 4.99, 5.2, 5.35, 5.55, 5.7],
+        "Prime Full Doc 80.01–90% LVR": [7.44, 6.15, 6.2, 6.35, 6.55, 6.7],
+        "Prime Alt Doc ≤80% LVR": [7.19, 5.65, 5.7, 5.85, 6.05, 6.2],
+        "Specialist Investment ≤65% LVR": [7.44, 5.75, 5.8, 5.95, 6.15, 6.3],
+      });
+    });
+
+    test("reads the specialist tables and 24-month offers", () => {
+      const rates = new Map(
+        published.map((item) => [item.product, item.rate] as const)
+      );
+      for (const [product, rate] of [
+        ["Specialist Full Doc Clear ≤ 60% LVR", 7.19],
+        ["Specialist Full Doc Assist 85.01-90% LVR", 12.44],
+        ["Specialist Alt Doc Clear ≤ 60% LVR", 7.69],
+        ["Specialist Alt Doc Assist 85.01-90% LVR", 12.94],
+        ["Specialist Clear Full Doc ≤80% LVR", 6.275],
+        ["Specialist Clear Alt Doc ≤80% LVR", 6.75],
+      ] as const) {
+        expect(rates.get(product)).toBe(rate);
+      }
+    });
+
+    test("an added term is published without moving other rates", () => {
+      const rates = adapter.parse(
+        withFixedRows((cells, isHeader) =>
+          cells.toSpliced(2, 0, isHeader ? "6 months" : "4.44% p.a.")
+        )
+      );
+      expect(rates.filter((rate) => rate.termInMonths !== 6)).toEqual(
+        published
+      );
+      expect(
+        rates.filter((rate) => rate.termInMonths === 6).map(({ rate }) => rate)
+      ).toEqual([4.44, 4.44, 4.44, 4.44]);
+    });
+
+    test("a missing, repeated, unknown or misaligned column is rejected", () => {
+      for (const edit of [
+        (cells: string[]) => cells.slice(0, -1),
+        (cells: string[], isHeader: boolean) =>
+          isHeader ? cells.with(3, "1 yr fixed") : cells,
+        (cells: string[], isHeader: boolean) =>
+          isHeader ? cells.toSpliced(2, 0, "1 yr fixed") : cells,
+        (cells: string[], isHeader: boolean) =>
+          isHeader ? cells : cells.toSpliced(2, 0, "4.44% p.a."),
+      ]) {
+        expect(() => adapter.parse(withFixedRows(edit))).toThrow(
+          "Resimac fixed term columns changed"
+        );
+      }
+      expect(() =>
+        adapter.parse(
+          withFixedRows((cells, isHeader) =>
+            isHeader ? cells.with(2, "Special") : cells
+          )
+        )
+      ).toThrow("Unrecognised mortgage term: Special");
+    });
+
+    test("a blank or ambiguous rate is rejected", () => {
+      for (const text of ["", "N/A", "5.15% - 5.25% p.a."]) {
+        expect(() =>
+          adapter.parse(
+            withFixedRows((cells, isHeader) =>
+              isHeader ? cells : cells.with(4, text)
+            )
+          )
+        ).toThrow("Expected one percentage");
+      }
+    });
   });
 
   test("Lending Crowd only accepts personal tables with matching security grades", () => {
