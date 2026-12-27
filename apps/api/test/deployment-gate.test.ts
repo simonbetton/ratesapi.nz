@@ -26,16 +26,25 @@ function runGate(
   writeFileSync(path.join(directory, "responses"), statuses.join("\n"));
   writeFileSync(path.join(directory, "calls"), "");
   writeFileSync(
-    path.join(directory, "gh"),
+    path.join(directory, "curl"),
     `#!/usr/bin/env bash
 set -eu
 echo "$*" >> "$GATE_TEST_DIR/calls"
-if [[ "$1" == "api" ]]; then echo "$GATE_TEST_MAIN_SHA"; exit 0; fi
+if [[ "$(cat)" != "Authorization: Bearer test-token" ]]; then exit 22; fi
+if [[ "$*" == *"/commits/main" ]]; then
+  if [[ -z "$GATE_TEST_MAIN_SHA" ]]; then exit 22; fi
+  echo "{\\"sha\\":\\"$GATE_TEST_MAIN_SHA\\"}"
+  exit 0
+fi
 response=$(head -n 1 "$GATE_TEST_DIR/responses")
 tail -n +2 "$GATE_TEST_DIR/responses" > "$GATE_TEST_DIR/remaining"
 mv "$GATE_TEST_DIR/remaining" "$GATE_TEST_DIR/responses"
-if [[ "$response" == "api-error" ]]; then exit 1; fi
-echo "$response"
+case "$response" in
+  api-error) exit 22 ;;
+  missing) echo '{"workflow_runs":[]}' ;;
+  queued|in_progress) echo "{\\"workflow_runs\\":[{\\"status\\":\\"$response\\",\\"conclusion\\":null}]}" ;;
+  *) echo "{\\"workflow_runs\\":[{\\"status\\":\\"completed\\",\\"conclusion\\":\\"$response\\"}]}" ;;
+esac
 `,
     { mode: 0o755 }
   );
@@ -55,14 +64,15 @@ echo "$response"
       GITHUB_REPOSITORY: "test/rates",
       GITHUB_SHA: "new-commit",
       GITHUB_REF: ref,
+      GH_TOKEN: "test-token",
     },
   });
+  const requests = readFileSync(path.join(directory, "calls"), "utf-8");
   return {
     exitCode: result.exitCode,
     output: result.stdout.toString(),
-    calls: readFileSync(path.join(directory, "calls"), "utf-8")
-      .split("\n")
-      .filter((call) => call.startsWith("run list")),
+    requests,
+    calls: requests.split("\n").filter((call) => call.includes("/runs?")),
   };
 }
 
@@ -72,16 +82,21 @@ describe("production deployment gate", () => {
     expect(result.exitCode).toBe(1);
     expect(result.output).not.toContain("publication may proceed");
   });
+  test("blocks publication when the current main commit cannot be read", () => {
+    const result = runGate(["success"], "refs/heads/main", "");
+    expect(result.exitCode).not.toBe(0);
+    expect(result.output).not.toContain("publication may proceed");
+  });
   test("waits for the matching commit to finish deploying", () => {
     const result = runGate(["missing", "queued", "in_progress", "success"]);
     expect(result.exitCode).toBe(0);
     expect(result.calls).toHaveLength(4);
     for (const call of result.calls) {
       expect(call).toContain(
-        "--workflow deploy.yml --branch main --commit new-commit"
+        "/repos/test/rates/actions/workflows/deploy.yml/runs?branch=main&head_sha=new-commit&per_page=1"
       );
-      expect(call).toContain("--repo test/rates");
     }
+    expect(result.requests).not.toContain("test-token");
     expect(result.output).toContain("publication may proceed");
   });
 

@@ -38,7 +38,7 @@ jobs:
   prepare:
     name: Verify deployment and prepare database
     if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !inputs.dry_run }}
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     timeout-minutes: 20
     permissions:
       contents: read
@@ -80,7 +80,7 @@ jobs:
     needs: prepare
     # Only trusted repository branches can use the browser secret for a live audit.
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name == 'pull_request' || inputs.dry_run || needs.prepare.result == 'success') }}
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -148,7 +148,7 @@ jobs:
     name: Report collection failures
     needs: [prepare, collect]
     if: ${{ always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     timeout-minutes: 5
     # Only the reporting job can comment. It receives no browser or database secrets.
     permissions:
