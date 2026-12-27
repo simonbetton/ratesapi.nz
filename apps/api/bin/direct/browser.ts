@@ -447,24 +447,14 @@ export async function renderPage(
       JSON.parse(body);
       return body;
     }
-    await page.waitForFunction(
-      (readiness) => {
-        if (readiness.responseType === "links") {
-          return [...document.querySelectorAll("a[href]")].some((link) =>
-            readiness.linkTextPattern.test(link.textContent?.trim() ?? "")
-          );
-        }
-        const cells = [...document.querySelectorAll(readiness.selector)];
-        const ratePattern = readiness.rateTextPattern ?? /\d+(?:\.\d+)?\s*%/u;
-        return (
-          cells.filter((cell) =>
-            ratePattern.test(cell.textContent?.trim() ?? "")
-          ).length >= readiness.minimumRates
-        );
-      },
-      spec,
-      { timeout: Math.min(timeoutMs, 30_000) }
-    );
+    try {
+      await waitForRates(page, spec, timeoutMs);
+    } catch (error) {
+      if (await isImpervaBlockPage(page)) {
+        throw new SourceUnavailableError(`Bot protection challenge at ${url}`);
+      }
+      throw error;
+    }
     if (new URL(page.url()).origin !== origin.origin) {
       throw new Error("Browser source redirected to another origin");
     }
@@ -474,6 +464,38 @@ export async function renderPage(
   } finally {
     await (ownsContext ? closeContext(context) : closePage(page));
   }
+}
+
+async function waitForRates(
+  page: Page,
+  spec: Exclude<BrowserReadiness, { responseType: "json" }>,
+  timeoutMs: number
+): Promise<void> {
+  await page.waitForFunction(
+    (readiness) => {
+      if (readiness.responseType === "links") {
+        return [...document.querySelectorAll("a[href]")].some((link) =>
+          readiness.linkTextPattern.test(link.textContent?.trim() ?? "")
+        );
+      }
+      const cells = [...document.querySelectorAll(readiness.selector)];
+      const ratePattern = readiness.rateTextPattern ?? /\d+(?:\.\d+)?\s*%/u;
+      return (
+        cells.filter((cell) => ratePattern.test(cell.textContent?.trim() ?? ""))
+          .length >= readiness.minimumRates
+      );
+    },
+    spec,
+    { timeout: Math.min(timeoutMs, 30_000) }
+  );
+}
+
+/** Imperva blocks with HTTP 200. Allowed pages also load its script, so match only the block frame. */
+async function isImpervaBlockPage(page: Page): Promise<boolean> {
+  const frame = page.locator(
+    'iframe#main-iframe[src^="/_Incapsula_Resource?"]'
+  );
+  return (await frame.count()) > 0;
 }
 
 async function navigateToRates(
