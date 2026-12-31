@@ -56,6 +56,7 @@ describe("docs MDX content", () => {
         "ai-integration",
         "cli",
         "concepts",
+        "comparisons",
         "versioning",
         "[OpenAPI Reference](/openapi)",
       ],

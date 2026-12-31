@@ -1,0 +1,69 @@
+---
+title: "Comparisons and FAQ"
+seoTitle: "Rates API vs RBNZ Data & NZ Interest Rate Sources"
+description: "Compare Rates API with RBNZ statistics and New Zealand comparison sites, review pricing and fair-use limits, and copy JavaScript and Python examples."
+---
+
+Rates API is a free, open-source JSON API and MCP server for advertised New Zealand retail lending rates. It covers mortgages, personal loans, car loans, and credit cards from New Zealand lenders with no API key required.
+
+## Rates API vs. RBNZ and Other NZ Rate Sources
+
+Choose the data source that matches whether you need advertised lender products, macroeconomic averages, or human-readable comparison tables.
+
+| Source | Best for | Format | Auth / Cost | History |
+| --- | --- | --- | --- | --- |
+| **Rates API (`ratesapi.nz`)** | Advertised NZ bank & lender mortgage, personal loan, car loan, and credit card rates for apps and AI agents | REST JSON, OpenAPI, MCP, CLI | Free, no API key (MIT) | Daily snapshots since 8 March 2025 |
+| **Reserve Bank of New Zealand (RBNZ)** | Official Cash Rate (OCR) and macro-level average mortgage rates (e.g., B20 series) | Spreadsheets / statistical feeds | Free, public data | Multi-decade macro series |
+| **Consumer comparison websites** | Browsing retail offers in a browser with editorial commentary | HTML tables | Free for humans; no public JSON API | Varies by site |
+
+Use Rates API when your application or AI agent needs structured, per-lender advertised rates (for example, ANZ vs. ASB vs. BNZ 1-year fixed mortgage rates). Use RBNZ data when you need the Official Cash Rate (OCR) or long-term macroeconomic averages.
+
+## Quick Client Examples
+
+### JavaScript / TypeScript (`fetch`)
+
+```ts
+const response = await fetch(
+  "https://www.ratesapi.nz/api/v1/mortgage-rates?termInMonths=12"
+);
+const data = await response.json();
+console.log(data.lastUpdated, data.data.length);
+```
+
+### Python (`urllib`)
+
+```python
+import json
+import urllib.request
+
+url = "https://www.ratesapi.nz/api/v1/mortgage-rates?termInMonths=12"
+request = urllib.request.Request(url, headers={"User-Agent": "my-app/1.0"})
+with urllib.request.urlopen(request) as response:
+    data = json.load(response)
+
+print(data["lastUpdated"], len(data["data"]))
+```
+
+For AI agent runtimes (Claude Code, Claude Desktop, Cursor), see the [MCP Server setup guide](/api-reference/ai-integration#connect-a-client).
+
+## Pricing, Rate Limits, and FAQ
+
+### Is Rates API free, and does it require an API key?
+
+Yes. Rates API is free ($0/month) for personal, research, and commercial use, with no account or API key required. The source code is MIT licensed. A machine-readable summary is available at [`/pricing.md`](/pricing.md).
+
+### What are the rate limits?
+
+There are no per-key request quotas. Standard Cloudflare edge protection applies against abusive traffic. Because rates are collected on a four-hour schedule, cache responses in your application rather than polling on every user request.
+
+### How often are New Zealand interest rates updated?
+
+Collection from New Zealand financial institution websites is scheduled every four hours. Actual freshness varies by lender. The API stores at most one historical snapshot per day when a dataset changes, with history starting on 8 March 2025.
+
+### Does Rates API include savings accounts, term deposits, or exchange rates?
+
+No. Rates API covers New Zealand retail lending products only: mortgages, personal loans, car loans, and credit cards. It does not cover savings rates, term deposit rates, foreign exchange rates, or lenders outside New Zealand.
+
+### Can I rely on Rates API for financial advice?
+
+No. Rates are collected automatically from public lender websites and can be late or incorrect. Always verify a rate directly with the lender before acting on it.

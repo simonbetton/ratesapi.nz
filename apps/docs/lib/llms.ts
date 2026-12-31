@@ -109,6 +109,12 @@ const apiLinks = [
     description:
       "GET the database status and the time of the last change to each dataset",
   },
+  {
+    title: "Pricing and limits",
+    url: toSiteUrl("/pricing.md"),
+    description:
+      "Machine-readable Markdown summary of pricing ($0, no API key), MIT license, fair-use limits, and dataset scope",
+  },
 ];
 
 function formatLink(title: string, url: string, description?: string): string {
