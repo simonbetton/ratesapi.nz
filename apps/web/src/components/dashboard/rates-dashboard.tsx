@@ -15,6 +15,7 @@ import {
   useSyncExternalStore,
 } from "react";
 
+import type { AnalysisSummary } from "../../lib/analysis-summary";
 import { trackDebouncedEvent, trackEvent } from "../../lib/analytics";
 import {
   buildCrossFamilySummary,
@@ -736,7 +737,64 @@ function DashboardWorkspace({
   );
 }
 
-export function RatesAnalysisDashboard() {
+function ServerSummarySection({ summary }: { summary: AnalysisSummary }) {
+  return (
+    <section
+      aria-label="New Zealand mortgage rate summary"
+      className="dash-card mt-5 p-6"
+    >
+      <h2 className="text-lg font-semibold">
+        Current New Zealand mortgage rate summary
+      </h2>
+      <p className="mt-1 text-sm opacity-80">
+        Snapshot across {summary.lenderCount} New Zealand mortgage lenders, last
+        updated{" "}
+        <time dateTime={summary.lastUpdated}>
+          {updatedNzFormat.format(new Date(summary.lastUpdated))}
+        </time>{" "}
+        (NZ time). Source: <code>GET /api/v1/mortgage-rates</code>.
+      </p>
+      <div className="mt-4 overflow-x-auto">
+        <table className="w-full border-collapse text-left text-sm">
+          <thead>
+            <tr className="border-b">
+              <th className="py-2 pr-4 font-medium">Term</th>
+              <th className="py-2 pr-4 font-medium">Lowest</th>
+              <th className="py-2 pr-4 font-medium">Median</th>
+              <th className="py-2 pr-4 font-medium">Highest</th>
+              <th className="py-2 font-medium">Offers</th>
+            </tr>
+          </thead>
+          <tbody>
+            {summary.terms.map((row) => (
+              <tr className="border-b last:border-b-0" key={row.label}>
+                <td className="py-2 pr-4 font-medium">{row.label}</td>
+                <td className="py-2 pr-4">{row.lowest.toFixed(2)}%</td>
+                <td className="py-2 pr-4">{row.median.toFixed(2)}%</td>
+                <td className="py-2 pr-4">{row.highest.toFixed(2)}%</td>
+                <td className="py-2">{row.offerCount}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function ServerFallback({ summary }: { summary: AnalysisSummary | null }) {
+  return summary ? (
+    <ServerSummarySection summary={summary} />
+  ) : (
+    <DashboardSkeleton />
+  );
+}
+
+export function RatesAnalysisDashboard({
+  initialSummary = null,
+}: {
+  initialSummary?: AnalysisSummary | null;
+} = {}) {
   const isClient = useIsClient();
   const [category, setCategory] = useState<Category>("mortgage");
   const [theme, setTheme] = useState<"light" | "dark">("light");
@@ -856,7 +914,7 @@ export function RatesAnalysisDashboard() {
               />
             </Suspense>
           ) : (
-            <DashboardSkeleton />
+            <ServerFallback summary={initialSummary} />
           )}
         </div>
       </main>
