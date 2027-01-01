@@ -35,7 +35,7 @@ export const apiLinks = {
   deployment: docsUrl("/open-source/deployment"),
   monitoring: docsUrl("/open-source/monitoring"),
   health: apiUrl("/api/v1/health"),
-  author: "https://www.simonbetton.com",
+  author: "https://www.nightkite.dev/?ref=ratesapi.nz",
 } as const;
 
 export const heroContent = {
