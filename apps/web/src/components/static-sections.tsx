@@ -548,7 +548,7 @@ export function SiteFooter() {
             </nav>
           </div>
           <a href={apiLinks.author} rel="noopener" target="_blank">
-            Made by Simon Betton
+            Designed and engineered by nightkite
             <span className="sr-only"> (opens in a new tab)</span>
           </a>
         </div>

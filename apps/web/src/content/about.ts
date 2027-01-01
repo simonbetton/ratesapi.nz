@@ -7,7 +7,7 @@ export const aboutPage: ContentPage = {
   title: "About Rates API",
   eyebrow: "About",
   description:
-    "Rates API is a free, open-source JSON API for New Zealand lending rates, made and run by Simon Betton. How it works, where the data comes from, and its limits.",
+    "Rates API is a free, open-source JSON API for NZ lending rates, designed and engineered by nightkite. How it works, where the data comes from, and its limits.",
   lede: [
     "Rates API is a free, open-source JSON API for New Zealand mortgage, personal loan, car loan, and credit card interest rates. It lets developers and AI agents use current and historical lending rates without writing and maintaining their own scrapers.",
   ],
@@ -35,9 +35,9 @@ export const aboutPage: ContentPage = {
     {
       kind: "paragraph",
       content: [
-        "Rates API is made and run by ",
-        { text: "Simon Betton", href: apiLinks.author },
-        ", an independent software developer. It is an open-source project: the code, the issues, and the history of every change are public in the ",
+        "Rates API is designed and engineered by ",
+        { text: "nightkite", href: apiLinks.author },
+        ". It is an open-source project: the code, the issues, and the history of every change are public in the ",
         { text: "GitHub repository", href: apiLinks.source },
         ", and the code is MIT licensed, so you can also run your own copy.",
       ],
